@@ -83,6 +83,14 @@ if a.wait:
             data = {}
         v = dig(data, a.wait_field)
         polls.append({"t_s": round(time.time() - t_start, 1), "value": v})
+        try:
+            mem_avail = [l for l in open("/proc/meminfo") if l.startswith("MemAvailable")][0].split()[1]
+            rss = [l for l in open(f"/proc/{p.pid}/status") if l.startswith("VmRSS")][0].split()[1]
+        except Exception:
+            mem_avail = rss = "?"
+        prog = dig(data, "indexing.progress") or {}
+        print(f"[{time.time() - t_start:7.0f}s] {a.wait_field}={v} progress={prog.get('current')}/{prog.get('total')} "
+              f"chunks={dig(data, 'index.chunks')} server_rss_kib={rss} mem_available_kib={mem_avail}", flush=True)
         if v == a.ready or (a.fail and v == a.fail) or time.time() - t_start > a.timeout:
             break
         time.sleep(a.poll)
