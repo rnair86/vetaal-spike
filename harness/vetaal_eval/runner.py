@@ -87,8 +87,9 @@ def _safe_name(s: str) -> str:
 def run(qs: QuestionSet, tool_name: str, tool_config: dict, repo_overrides: dict[str, str],
         out_dir: Path, k: int = 10, repeat: int = 1, warmup: int = 0,
         allow_mismatch: bool = False, types: set[str] | None = None, quiet: bool = False,
-        extend_docs: bool = True) -> dict:
-    questions = [q for q in qs.questions if not types or q.type in types]
+        extend_docs: bool = True, only_repos: set[str] | None = None) -> dict:
+    questions = [q for q in qs.questions if (not types or q.type in types)
+                 and (not only_repos or q.repo in only_repos)]
     if not questions:
         raise SystemExit("no questions selected")
     repos = resolve_repos(QuestionSet(qs.repos, questions, qs.source), repo_overrides, allow_mismatch)
@@ -241,3 +242,40 @@ def render_summary(r: dict) -> str:
                      f"{q['tokens']:,} | {_fmt(lat0, 'ms')} | {note.replace('|', '/')} |")
     lines.append("")
     return "\n".join(lines)
+
+
+def merge(result_files: list[Path], out_dir: Path, tool_name: str | None = None) -> dict:
+    """Combine results.json files from runs over different questions (e.g. one per repo).
+
+    Per-question records are kept as they are; the summary is recomputed from them.
+    """
+    from .scoring import QuestionScore
+    parts = [json.loads(Path(f).read_text(encoding="utf-8")) for f in result_files]
+    if not parts:
+        raise SystemExit("nothing to merge")
+    fields = set(QuestionScore.__dataclass_fields__)
+    per_q, scores, seen = [], [], set()
+    for part in parts:
+        for rec in part["questions"]:
+            if rec["question_id"] in seen:
+                raise SystemExit(f"question {rec['question_id']} appears in more than one file")
+            seen.add(rec["question_id"])
+            per_q.append(rec)
+            scores.append(QuestionScore(**{k: v for k, v in rec.items() if k in fields}))
+    first = parts[0]
+    result = dict(first)
+    result.update({
+        "tool": dict(first["tool"], name=tool_name or first["tool"]["name"]),
+        "merged_from": [str(f) for f in result_files],
+        "started_utc": min(p["started_utc"] for p in parts),
+        "repos": {k: v for p in parts for k, v in p["repos"].items()},
+        "extended_ranges": [e for p in parts for e in p.get("extended_ranges", [])],
+        "hardware_by_part": [p["hardware"] for p in parts],
+        "summary": aggregate_by_type(scores),
+        "questions": per_q,
+    })
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "results.json").write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
+    _write_csv(out_dir / "per_question.csv", per_q)
+    (out_dir / "summary.md").write_text(render_summary(result), encoding="utf-8")
+    return result

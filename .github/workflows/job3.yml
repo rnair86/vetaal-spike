@@ -25,20 +25,22 @@ jobs:
     outputs:
       stage: ${{ steps.s.outputs.stage }}
       repos: ${{ steps.s.outputs.repos }}
+      repos_json: ${{ steps.s.outputs.repos_json }}
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - id: s
         run: |
-          stage=$(tr -d '[:space:]' < ci/STAGE)
-          if [ "$stage" = full ]; then repos="ripgrep tokio rust-analyzer"; else repos="ripgrep"; fi
-          echo "stage=$stage" >> "$GITHUB_OUTPUT"; echo "repos=$repos" >> "$GITHUB_OUTPUT"
+          stage=$(sed -n 1p ci/STAGE | tr -d '[:space:]')
+          repos=$(sed -n 2p ci/STAGE)
+          [ -n "$repos" ] || repos="ripgrep"
+          json=$(python3 -c 'import json,sys;print(json.dumps(sys.argv[1].split()))' "$repos")
+          echo "stage=$stage" >> "$GITHUB_OUTPUT"; echo "repos=$repos" >> "$GITHUB_OUTPUT"; echo "repos_json=$json" >> "$GITHUB_OUTPUT"
           echo "stage=$stage repos=$repos"
 
   # Plain installs, recorded on the runner so the report can show what fails without workarounds.
   plain-installs:
     needs: stage
-    if: needs.stage.outputs.stage == 'test'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -55,15 +57,22 @@ jobs:
           python -m venv /tmp/ssm-plain
           /tmp/ssm-plain/bin/pip install semantic-search-mcp==0.3.0 > out/ssm-plain-install.log 2>&1
           /tmp/ssm-plain/bin/pip freeze > out/ssm-plain-freeze.txt
+          set +e
           (cd /tmp && timeout 60 /tmp/ssm-plain/bin/semantic-search-mcp < /dev/null) > out/ssm-plain-start.log 2>&1; echo "exit $?" >> out/ssm-plain-start.log
-          tail -3 out/ssm-plain-start.log
+          grep -iE '^(mcp|tree-sitter-language-pack)==' out/ssm-plain-freeze.txt
+          tail -4 out/ssm-plain-start.log
       - name: open-codebase-index on the runner's own Ubuntu
         continue-on-error: true
         run: |
           mkdir -p out /tmp/ocbi-plain && cd /tmp/ocbi-plain
+          set +e
           npm install open-codebase-index@0.41.0 > "$GITHUB_WORKSPACE/out/ocbi-plain-install.log" 2>&1
           (ldd --version | head -1; cat /etc/os-release | grep PRETTY; npx ocbi status --project "$GITHUB_WORKSPACE" --json; echo "exit $?") > "$GITHUB_WORKSPACE/out/ocbi-plain-run.log" 2>&1
-          tail -5 "$GITHUB_WORKSPACE/out/ocbi-plain-run.log"
+          grep -E 'GLIBC|ldd|PRETTY|exit' "$GITHUB_WORKSPACE/out/ocbi-plain-run.log" | head -5
+      - name: Copy out/ into the log (base64 tar.gz between markers)
+        if: always()
+        run: |
+          echo "===OUT-BEGIN==="; tar czf - out | base64 -w 0; echo; echo "===OUT-END==="
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: plain-installs, path: out/ }
@@ -89,18 +98,27 @@ jobs:
         run: bash ci/clone_repos.sh "$RUNNER_TEMP/repos" ${{ needs.stage.outputs.repos }}
       - name: Score
         run: |
-          R="$RUNNER_TEMP/repos"
+          R="$RUNNER_TEMP/repos"; flags=""
+          for r in ${{ needs.stage.outputs.repos }}; do flags="$flags --repo $r=$R/$r --only-repo $r"; done
           for t in ripgrep-windows ripgrep-lines ripgrep-grouped; do
             (cd harness && /tmp/h/bin/python -m vetaal_eval run --questions ../questions/questions.json \
-              --tools ../ci/tools.toml --tool $t --repo ripgrep=$R/ripgrep --repo tokio=$R/tokio \
-              --repo rust-analyzer=$R/rust-analyzer --repeat 5 --warmup 1 --quiet --out ../out/$t)
+              --tools ../ci/tools.toml --tool $t $flags --repeat 5 --warmup 1 --quiet --out ../out/$t)
           done
+      - name: Copy out/ into the log (base64 tar.gz between markers)
+        if: always()
+        run: |
+          echo "===OUT-BEGIN==="; tar czf - out | base64 -w 0; echo; echo "===OUT-END==="
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ripgrep, path: out/ }
 
   pleme-codesearch:
     needs: stage
+    strategy:
+      fail-fast: false
+      matrix:
+        repo: ${{ fromJSON(needs.stage.outputs.repos_json) }}
+    name: pleme-codesearch (${{ matrix.repo }})
     runs-on: ubuntu-latest
     timeout-minutes: 330
     steps:
@@ -134,10 +152,10 @@ jobs:
           echo "$HOME/pleme/bin" >> "$GITHUB_PATH"
           "$HOME/pleme/bin/codesearch" --version | tee out/version.txt
       - name: Repos
-        run: bash ci/clone_repos.sh "$RUNNER_TEMP/repos" ${{ needs.stage.outputs.repos }}
+        run: bash ci/clone_repos.sh "$RUNNER_TEMP/repos" ${{ matrix.repo }}
       - name: Index (default settings; first run downloads the model)
         run: |
-          for r in ${{ needs.stage.outputs.repos }}; do
+          for r in ${{ matrix.repo }}; do
             (cd "$RUNNER_TEMP/repos/$r" && python "$GITHUB_WORKSPACE/ci/timed.py" "$GITHUB_WORKSPACE/out/index-$r.json" \
               "$GITHUB_WORKSPACE/out/index-$r.log" -- codesearch index) || { tail -30 out/index-$r.log; exit 1; }
             db="$RUNNER_TEMP/repos/$r/.codesearch.db"
@@ -146,23 +164,42 @@ jobs:
             cat out/index-$r.json out/index-size-$r.txt
           done
       - name: MCP tools and one sample call (ripgrep)
+        if: matrix.repo == 'ripgrep'
         run: |
           python ci/mcp_probe.py --out out/probe-ripgrep --cwd "$RUNNER_TEMP/repos/ripgrep" \
-            --call semantic_search --args "{\"query\": \"$SAMPLE_QUERY\", \"limit\": 10}" -- codesearch mcp
-          head -c 1500 out/probe-ripgrep/call.json
+            --call semantic_search --args "{\"query\": \"$SAMPLE_QUERY\", \"limit\": 10}" -- codesearch --verbose mcp
+          head -c 1500 out/probe-ripgrep/call.json; echo; tail -40 out/probe-ripgrep/server.stderr.log
+      - name: CLI search on ripgrep (diagnostic)
+        if: matrix.repo == 'ripgrep'
+        run: |
+          cd "$RUNNER_TEMP/repos/ripgrep"
+          set +e
+          codesearch search "$SAMPLE_QUERY" --json -m 10 > "$GITHUB_WORKSPACE/out/cli-search.json" 2> "$GITHUB_WORKSPACE/out/cli-search.stderr"
+          echo "exit $?"; head -c 2000 "$GITHUB_WORKSPACE/out/cli-search.json"; echo; tail -20 "$GITHUB_WORKSPACE/out/cli-search.stderr"
       - name: Score
         if: needs.stage.outputs.stage == 'full'
         run: |
           R="$RUNNER_TEMP/repos"
           cd harness && /tmp/h/bin/python -m vetaal_eval run --questions ../questions/questions.json \
-            --tools ../ci/tools.toml --tool pleme-codesearch --repo ripgrep=$R/ripgrep --repo tokio=$R/tokio \
-            --repo rust-analyzer=$R/rust-analyzer --repeat 5 --warmup 1 --quiet --out ../out/scores
+            --tools ../ci/tools.toml --tool pleme-codesearch --repo ${{ matrix.repo }}=$R/${{ matrix.repo }} \
+            --only-repo ${{ matrix.repo }} --repeat 5 --warmup 1 --quiet --out ../out/scores
+      - name: Copy out/ into the log (base64 tar.gz between markers)
+        if: always()
+        run: |
+          echo "===OUT-BEGIN==="; tar czf - out | base64 -w 0; echo; echo "===OUT-END==="
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: pleme-codesearch, path: out/ }
+        with:
+          name: pleme-codesearch-${{ matrix.repo }}
+          path: out/
 
   semantic-search-mcp:
     needs: stage
+    strategy:
+      fail-fast: false
+      matrix:
+        repo: ${{ fromJSON(needs.stage.outputs.repos_json) }}
+    name: semantic-search-mcp (${{ matrix.repo }})
     runs-on: ubuntu-latest
     timeout-minutes: 330
     steps:
@@ -180,10 +217,10 @@ jobs:
           /tmp/ssm/bin/pip freeze | tee out/freeze.txt | grep -iE '^(semantic|mcp|fastembed|onnxruntime|sqlite-vec|tree-sitter)'
           echo "/tmp/ssm/bin" >> "$GITHUB_PATH"
       - name: Repos
-        run: bash ci/clone_repos.sh "$RUNNER_TEMP/repos" ${{ needs.stage.outputs.repos }}
+        run: bash ci/clone_repos.sh "$RUNNER_TEMP/repos" ${{ matrix.repo }}
       - name: Index (default settings; the server indexes at start-up and downloads the model)
         run: |
-          for r in ${{ needs.stage.outputs.repos }}; do
+          for r in ${{ matrix.repo }}; do
             R="$RUNNER_TEMP/repos/$r"
             python ci/mcp_probe.py --out out/index-$r --cwd "$R" --env SEMANTIC_SEARCH_ROOT="$R" \
               --wait get_status --wait-field server_status --ready ready --fail error --timeout 18000 --poll 15 \
@@ -193,6 +230,7 @@ jobs:
             cat out/index-size-$r.txt
           done
       - name: One sample call (ripgrep)
+        if: matrix.repo == 'ripgrep'
         run: |
           python ci/mcp_probe.py --out out/probe-ripgrep --cwd "$RUNNER_TEMP/repos/ripgrep" \
             --env SEMANTIC_SEARCH_ROOT="$RUNNER_TEMP/repos/ripgrep" \
@@ -203,14 +241,25 @@ jobs:
         run: |
           R="$RUNNER_TEMP/repos"
           cd harness && /tmp/h/bin/python -m vetaal_eval run --questions ../questions/questions.json \
-            --tools ../ci/tools.toml --tool semantic-search-mcp --repo ripgrep=$R/ripgrep --repo tokio=$R/tokio \
-            --repo rust-analyzer=$R/rust-analyzer --repeat 5 --warmup 1 --quiet --out ../out/scores
+            --tools ../ci/tools.toml --tool semantic-search-mcp --repo ${{ matrix.repo }}=$R/${{ matrix.repo }} \
+            --only-repo ${{ matrix.repo }} --repeat 5 --warmup 1 --quiet --out ../out/scores
+      - name: Copy out/ into the log (base64 tar.gz between markers)
+        if: always()
+        run: |
+          echo "===OUT-BEGIN==="; tar czf - out | base64 -w 0; echo; echo "===OUT-END==="
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: semantic-search-mcp, path: out/ }
+        with:
+          name: semantic-search-mcp-${{ matrix.repo }}
+          path: out/
 
   open-codebase-index:
     needs: stage
+    strategy:
+      fail-fast: false
+      matrix:
+        repo: ${{ fromJSON(needs.stage.outputs.repos_json) }}
+    name: open-codebase-index (${{ matrix.repo }})
     runs-on: ubuntu-latest
     timeout-minutes: 330
     # Its prebuilt native module needs glibc 2.43; the runner's Ubuntu 24.04 has 2.39, so the
@@ -242,10 +291,10 @@ jobs:
           curl -sf "$OLLAMA_HOST/api/pull" -d '{"model": "nomic-embed-text", "stream": false}' | tee out/ollama-pull.json
           curl -sf "$OLLAMA_HOST/api/show" -d '{"model": "nomic-embed-text"}' | python3 -c "import json,sys;d=json.load(sys.stdin);print(json.dumps({k:d.get(k) for k in ['details','model_info','modified_at']},indent=1)[:3000])" | tee out/ollama-model.json
       - name: Repos
-        run: bash ci/clone_repos.sh "$RUNNER_TEMP/repos" ${{ needs.stage.outputs.repos }}
+        run: bash ci/clone_repos.sh "$RUNNER_TEMP/repos" ${{ matrix.repo }}
       - name: Index (Ollama nomic-embed-text, other settings default)
         run: |
-          for r in ${{ needs.stage.outputs.repos }}; do
+          for r in ${{ matrix.repo }}; do
             R="$RUNNER_TEMP/repos/$r"
             mkdir -p "$R/.claude"
             echo '{"embeddingProvider": "ollama", "embeddingModel": "nomic-embed-text"}' > "$R/.claude/codebase-index.json"
@@ -256,6 +305,7 @@ jobs:
             cat out/index-$r.json out/index-size-$r.txt; tail -5 out/index-$r.log
           done
       - name: MCP tools and one sample call (ripgrep)
+        if: matrix.repo == 'ripgrep'
         run: |
           R="$RUNNER_TEMP/repos/ripgrep"
           python3 ci/mcp_probe.py --out out/probe-ripgrep --cwd "$R" \
@@ -267,8 +317,14 @@ jobs:
         run: |
           R="$RUNNER_TEMP/repos"
           cd harness && /tmp/h/bin/python -m vetaal_eval run --questions ../questions/questions.json \
-            --tools ../ci/tools.toml --tool open-codebase-index --repo ripgrep=$R/ripgrep --repo tokio=$R/tokio \
-            --repo rust-analyzer=$R/rust-analyzer --repeat 5 --warmup 1 --quiet --out ../out/scores
+            --tools ../ci/tools.toml --tool open-codebase-index --repo ${{ matrix.repo }}=$R/${{ matrix.repo }} \
+            --only-repo ${{ matrix.repo }} --repeat 5 --warmup 1 --quiet --out ../out/scores
+      - name: Copy out/ into the log (base64 tar.gz between markers)
+        if: always()
+        run: |
+          echo "===OUT-BEGIN==="; tar czf - out | base64 -w 0; echo; echo "===OUT-END==="
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: open-codebase-index, path: out/ }
+        with:
+          name: open-codebase-index-${{ matrix.repo }}
+          path: out/

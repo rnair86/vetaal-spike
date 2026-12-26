@@ -46,10 +46,20 @@ def cmd_run(args) -> int:
     print(f"Running {name} on {len(qs.questions)} questions -> {out}")
     result = run(qs, name, cfg, _parse_repo_args(args.repo), out, k=args.k, repeat=args.repeat,
                  warmup=args.warmup, allow_mismatch=args.allow_commit_mismatch, types=types,
-                 quiet=args.quiet, extend_docs=not args.no_doc_extension)
+                 quiet=args.quiet, extend_docs=not args.no_doc_extension,
+                 only_repos=set(args.only_repo) if args.only_repo else None)
     a = result["summary"]["all"]
     print(f"Done: Hit@{args.k} {_f(a['hit_at_k'])}, Recall@{args.k} {_f(a['recall_at_k'])}, MRR {_f(a['mrr'])}, "
           f"failed {a['failed']}. See {out / 'summary.md'}")
+    return 0
+
+
+def cmd_merge(args) -> int:
+    from .runner import merge
+    r = merge([Path(f) for f in args.results], Path(args.out), args.name)
+    a = r["summary"]["all"]
+    print(f"Merged {len(args.results)} files: Hit@10 {_f(a['hit_at_k'])}, Recall@10 {_f(a['recall_at_k'])}, "
+          f"failed {a['failed']}. See {Path(args.out) / 'summary.md'}")
     return 0
 
 
@@ -95,7 +105,15 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--quiet", action="store_true")
     r.add_argument("--no-doc-extension", action="store_true",
         help="score against the accepted ranges as written, without extending them over attached docs and attributes")
+    r.add_argument("--only-repo", action="append", metavar="NAME",
+                   help="score only the questions for this repo (repeatable)")
     r.set_defaults(func=cmd_run)
+
+    m = sub.add_parser("merge", help="combine results.json files (e.g. one per repo) and recompute the summary")
+    m.add_argument("results", nargs="+")
+    m.add_argument("--out", required=True)
+    m.add_argument("--name", help="tool name for the merged result")
+    m.set_defaults(func=cmd_merge)
 
     v = sub.add_parser("validate", help="check a question file")
     v.add_argument("questions")

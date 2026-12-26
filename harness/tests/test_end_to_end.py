@@ -137,6 +137,25 @@ class RipgrepModes(unittest.TestCase):
         self.assertEqual((r["tool"]["mode"], r["tool"]["context_lines"]), ("windows", 20))
 
 
+class MergeRuns(unittest.TestCase):
+    def test_merge_equals_one_run(self):
+        """Symbol questions in one run and the rest in another, merged, give the same summary
+        (latency aside) as one run over all questions."""
+        from vetaal_eval.runner import merge
+        qs = load_questions(QUESTIONS)
+        cfg = {"adapter": "ripgrep", "mode": "windows"}
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            run(qs, "a", cfg, {}, d / "a", types={"symbol"}, quiet=True)
+            run(qs, "b", cfg, {}, d / "b", types={"keyword", "conceptual"}, quiet=True)
+            full = run(qs, "full", cfg, {}, d / "full", quiet=True)
+            m = merge([d / "a" / "results.json", d / "b" / "results.json"], d / "m", "merged")
+        keys = ("questions", "answered", "hit_at_k", "recall_at_k", "mrr", "tokens_total")
+        for t in ("symbol", "keyword", "conceptual", "all"):
+            self.assertEqual({k: m["summary"][t][k] for k in keys}, {k: full["summary"][t][k] for k in keys})
+        self.assertEqual(m["tool"]["name"], "merged")
+
+
 class EmbeddedErrors(unittest.TestCase):
     def test_error_field_marks_failed(self):
         """A successful response whose status says error is a failed question, left out of the means."""
