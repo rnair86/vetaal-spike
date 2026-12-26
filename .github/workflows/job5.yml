@@ -48,7 +48,7 @@ jobs:
         repo: ${{ fromJSON(needs.stage.outputs.lab_json) }}
     name: lab (${{ matrix.repo }})
     runs-on: ubuntu-latest
-    timeout-minutes: 170
+    timeout-minutes: 100
     services:
       ollama:
         image: ollama/ollama:latest
@@ -120,7 +120,7 @@ jobs:
         repo: ${{ fromJSON(needs.stage.outputs.ocbi_json) }}
     name: open-codebase-index (${{ matrix.repo }})
     runs-on: ubuntu-latest
-    timeout-minutes: 170
+    timeout-minutes: 115
     # Its prebuilt native module needs glibc 2.43, so it runs in an Ubuntu 26.04 container (as in Job 3).
     container: ubuntu:26.04
     services:
