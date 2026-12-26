@@ -71,3 +71,18 @@ call_timeout_s = 300
   merge = false
   pattern = '^\[\d+\] \S+(?: "(?P<symbol>[^"]*)")? in (?P<path>.+?):(?P<start_line>\d+)-(?P<end_line>\d+) \((?:score|similarity):'
   error_regex = '(?i)^\s*(error|failed)\b'
+
+# Diagnostic only, not the default interface: pleme-codesearch's own command-line search
+# (default settings: hybrid, one result per file), because its MCP search fails.
+[tools.pleme-codesearch-cli]
+adapter = "command"
+command = ["codesearch", "search", "{query}", "--json", "-m", "{k}", "-q"]
+cwd = "{repo_path}"
+timeout_s = 300
+  [tools.pleme-codesearch-cli.result]
+  format = "json"
+  items = "results"
+  path = "path"
+  start_line = "start_line"
+  end_line = "end_line"
+  text = "content"

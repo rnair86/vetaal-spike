@@ -190,6 +190,14 @@ jobs:
           cd harness && /tmp/h/bin/python -m vetaal_eval run --questions ../questions/questions.json \
             --tools ../ci/tools.toml --tool pleme-codesearch --repo ${{ matrix.repo }}=$R/${{ matrix.repo }} \
             --only-repo ${{ matrix.repo }} --repeat 5 --warmup 1 --quiet --out ../out/scores
+      - name: Score via its command-line search (diagnostic)
+        if: needs.stage.outputs.stage == 'full'
+        continue-on-error: true
+        run: |
+          R="$RUNNER_TEMP/repos"
+          cd harness && /tmp/h/bin/python -m vetaal_eval run --questions ../questions/questions.json \
+            --tools ../ci/tools.toml --tool pleme-codesearch-cli --repo ${{ matrix.repo }}=$R/${{ matrix.repo }} \
+            --only-repo ${{ matrix.repo }} --repeat 3 --warmup 1 --quiet --out ../out/scores-cli
       - name: Copy out/ into the log (base64 tar.gz between markers)
         if: always()
         run: |
