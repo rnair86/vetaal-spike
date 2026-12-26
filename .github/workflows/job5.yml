@@ -1,0 +1,193 @@
+name: job5-eval
+# Vetaal Job 5: does nomic-embed-text (Ollama) improve FTS5 search on identical chunks?
+# ci/STAGE line 1: test | full; line 2: repos for the lab index (FTS5 and FTS5 + vectors);
+# line 3: repos for open-codebase-index. Read-only, no secrets; raw output goes to artifacts
+# and, base64 tar.gz between markers, into each job's log.
+on:
+  push:
+    branches: [job5-eval]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: job5-eval-${{ github.sha }}
+  cancel-in-progress: false
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      stage: ${{ steps.s.outputs.stage }}
+      lab_json: ${{ steps.s.outputs.lab_json }}
+      ocbi_json: ${{ steps.s.outputs.ocbi_json }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - id: s
+        run: |
+          stage=$(sed -n 1p ci/STAGE | tr -d '[:space:]')
+          j() { python3 -c 'import json,sys;print(json.dumps(sys.argv[1].split()))' "$1"; }
+          echo "stage=$stage" >> "$GITHUB_OUTPUT"
+          echo "lab_json=$(j "$(sed -n 2p ci/STAGE)")" >> "$GITHUB_OUTPUT"
+          echo "ocbi_json=$(j "$(sed -n 3p ci/STAGE)")" >> "$GITHUB_OUTPUT"
+          cat ci/STAGE
+
+  lab:
+    needs: stage
+    if: needs.stage.outputs.lab_json != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        repo: ${{ fromJSON(needs.stage.outputs.lab_json) }}
+    name: lab (${{ matrix.repo }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    services:
+      ollama:
+        image: ollama/ollama:latest
+        ports: ["11434:11434"]
+    env:
+      OLLAMA: http://localhost:11434
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Hardware
+        run: mkdir -p out && (nproc; grep -m1 'model name' /proc/cpuinfo; free -m | head -2; grep PRETTY /etc/os-release; python3 --version) | tee out/hardware.txt
+      - name: Python packages (pinned)
+        run: |
+          python -m venv /tmp/h
+          /tmp/h/bin/pip install -q tiktoken==0.14.0 numpy==2.5.5 tree-sitter==0.27.0 tree-sitter-rust==0.24.2 tree-sitter-python==0.25.0 tree-sitter-typescript==0.23.2
+          /tmp/h/bin/pip freeze > out/pip-freeze.txt
+          /tmp/h/bin/python -c "import sqlite3;print('sqlite', sqlite3.sqlite_version)" | tee -a out/hardware.txt
+      - name: Chunker fixtures check is local-only; run the harness tests
+        run: cd harness && /tmp/h/bin/python -m unittest discover -s tests -t . > ../out/harness-tests.txt 2>&1; tail -3 ../out/harness-tests.txt
+      - name: Repo
+        run: bash ci/clone_repos.sh "$RUNNER_TEMP/repos" ${{ matrix.repo }}
+      - name: Lexical index (chunk + FTS5)
+        run: |
+          mkdir -p "$RUNNER_TEMP/idx"
+          PYTHONPATH=lab /tmp/h/bin/python ci/timed.py out/index-lexical.json out/index-lexical.log -- \
+            /tmp/h/bin/python -m vetaal_lab.build "$RUNNER_TEMP/repos/${{ matrix.repo }}" "$RUNNER_TEMP/idx/${{ matrix.repo }}.db" --langs rust,python,typescript
+          cat out/index-lexical.log | head -c 1500
+      - name: Ollama and nomic-embed-text
+        run: |
+          for i in $(seq 1 30); do curl -sf "$OLLAMA/api/version" && break; sleep 2; done
+          curl -sf "$OLLAMA/api/version" | tee out/ollama-version.json; echo
+          curl -sf "$OLLAMA/api/pull" -d '{"model": "nomic-embed-text", "stream": false}' | tee out/ollama-pull.json; echo
+          curl -sf "$OLLAMA/api/show" -d '{"model": "nomic-embed-text"}' | python3 -c "import json,sys;d=json.load(sys.stdin);print(json.dumps({k:d.get(k) for k in ['details','model_info','parameters','modified_at']},indent=1)[:3000])" > out/ollama-model.json
+          curl -sf "$OLLAMA/api/tags" > out/ollama-tags.json
+      - name: Embed chunks (test stage embeds 600 for throughput)
+        run: |
+          limit=0; [ "${{ needs.stage.outputs.stage }}" = "test" ] && limit=600
+          PYTHONPATH=lab /tmp/h/bin/python ci/timed.py out/index-embed.json out/index-embed.log -- \
+            /tmp/h/bin/python -m vetaal_lab.embed "$RUNNER_TEMP/idx/${{ matrix.repo }}.db" --host "$OLLAMA" --limit $limit
+          tail -3 out/index-embed.log
+          /tmp/h/bin/python -c "import sqlite3,json,sys;c=sqlite3.connect(sys.argv[1]);print(json.dumps({k:json.loads(v) for k,v in c.execute('select k,v from meta')}))" "$RUNNER_TEMP/idx/${{ matrix.repo }}.db" > out/index-meta.json
+          ls -la "$RUNNER_TEMP/idx" > out/index-size.txt
+      - name: Score
+        run: |
+          case "${{ matrix.repo }}" in ripgrep|tokio) Q=../questions/questions-job1.json;; *) Q=../questions/questions-job5.json;; esac
+          sed -e "s#@PY@#/tmp/h/bin/python#" -e "s#@LAB@#$GITHUB_WORKSPACE/lab#" -e "s#@IDX@#$RUNNER_TEMP/idx#" -e "s#@OLLAMA@#$OLLAMA#" ci/tools.template.toml > /tmp/tools.toml
+          tools="vetaal-fts"; [ "${{ needs.stage.outputs.stage }}" = "full" ] && tools="vetaal-fts vetaal-hybrid"
+          for t in $tools; do
+            (cd harness && /tmp/h/bin/python -m vetaal_eval run --questions $Q --tools /tmp/tools.toml --tool $t \
+              --repo ${{ matrix.repo }}=$RUNNER_TEMP/repos/${{ matrix.repo }} --only-repo ${{ matrix.repo }} \
+              --repeat 5 --warmup 1 --quiet --out ../out/$t)
+          done
+      - name: Copy out/ into the log (base64 tar.gz between markers)
+        if: always()
+        run: |
+          echo "===OUT-BEGIN==="; tar czf - out | base64 -w 0; echo; echo "===OUT-END==="
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "lab-${{ matrix.repo }}", path: out/ }
+
+  ocbi:
+    needs: stage
+    if: needs.stage.outputs.ocbi_json != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        repo: ${{ fromJSON(needs.stage.outputs.ocbi_json) }}
+    name: open-codebase-index (${{ matrix.repo }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    # Its prebuilt native module needs glibc 2.43, so it runs in an Ubuntu 26.04 container (as in Job 3).
+    container: ubuntu:26.04
+    services:
+      ollama:
+        image: ollama/ollama:latest
+    env:
+      OLLAMA_HOST: http://ollama:11434
+    steps:
+      - name: Base packages
+        run: apt-get update -q && apt-get install -y -q git curl ca-certificates python3 python3-venv procps
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - name: Hardware
+        run: mkdir -p out && (nproc; grep -m1 'model name' /proc/cpuinfo; free -m | head -2; grep PRETTY /etc/os-release; ldd --version | head -1; node --version; python3 --version) | tee out/hardware.txt
+      - name: Install open-codebase-index 0.41.0 and the harness
+        run: |
+          npm install -g open-codebase-index@0.41.0 > out/install.log 2>&1 || { tail -30 out/install.log; exit 1; }
+          python3 -m venv /tmp/h && /tmp/h/bin/pip install -q tiktoken==0.14.0
+      - name: Ollama and nomic-embed-text
+        run: |
+          for i in $(seq 1 30); do curl -sf "$OLLAMA_HOST/api/version" && break; sleep 2; done
+          curl -sf "$OLLAMA_HOST/api/version" | tee out/ollama-version.json; echo
+          curl -sf "$OLLAMA_HOST/api/pull" -d '{"model": "nomic-embed-text", "stream": false}' | tee out/ollama-pull.json; echo
+      - name: Repo (test stage indexes the harness's small sample repo instead)
+        run: |
+          if [ "${{ needs.stage.outputs.stage }}" = "test" ]; then
+            mkdir -p "$RUNNER_TEMP/repos" && cp -r harness/tests/fixtures/sample_repo "$RUNNER_TEMP/repos/${{ matrix.repo }}"
+            git -C "$RUNNER_TEMP/repos/${{ matrix.repo }}" init -q && git -C "$RUNNER_TEMP/repos/${{ matrix.repo }}" add -A
+          else
+            bash ci/clone_repos.sh "$RUNNER_TEMP/repos" ${{ matrix.repo }}
+          fi
+      - name: Index (Ollama nomic-embed-text, other settings default)
+        run: |
+          R="$RUNNER_TEMP/repos/${{ matrix.repo }}"
+          mkdir -p "$R/.claude"
+          echo '{"embeddingProvider": "ollama", "embeddingModel": "nomic-embed-text"}' > "$R/.claude/codebase-index.json"
+          python3 ci/timed.py out/index.json out/index.log -- ocbi index --project "$R" --host claude --verbose || { tail -40 out/index.log; exit 1; }
+          (ocbi status --project "$R" --host claude --json > out/status.json 2>&1 || true)
+          { echo "total_bytes $(du -sb "$R/.claude/index" | cut -f1)"; ls -la "$R/.claude/index"; } > out/index-size.txt
+          cat out/index.json out/index-size.txt; tail -5 out/index.log
+      - name: Probe implementation_lookup and codebase_search (test stage)
+        if: needs.stage.outputs.stage == 'test'
+        run: |
+          R="$RUNNER_TEMP/repos/${{ matrix.repo }}"
+          python3 ci/mcp_probe.py --out out/probe-impl --cwd "$R" --call implementation_lookup \
+            --args '{"query": "Where is `PolicyEngine::evaluate` defined?", "limit": 10}' -- open-codebase-index-mcp --project "$R" --host claude
+          python3 ci/mcp_probe.py --out out/probe-search --cwd "$R" --call codebase_search \
+            --args '{"query": "Where are auth headers parsed?", "limit": 10}' -- open-codebase-index-mcp --project "$R" --host claude
+          head -c 4000 out/probe-impl/call.json; echo; head -c 3000 out/probe-search/call.json
+      - name: Score
+        if: needs.stage.outputs.stage == 'full'
+        run: |
+          R="$RUNNER_TEMP/repos"; cd harness
+          run() { /tmp/h/bin/python -m vetaal_eval run --questions ../questions/questions-job5.json --tools ../ci/tools-ocbi.toml \
+            --repo ${{ matrix.repo }}=$R/${{ matrix.repo }} --only-repo ${{ matrix.repo }} --repeat 5 --warmup 1 --quiet "$@"; }
+          run --tool ocbi-implementation-lookup --types symbol --out ../out/ocbi-impl-symbol
+          run --tool ocbi-codebase-search --types keyword,conceptual --out ../out/ocbi-search-kwcon
+          run --tool ocbi-codebase-search --types symbol --out ../out/ocbi-search-symbol-diag
+          /tmp/h/bin/python -m vetaal_eval merge --name open-codebase-index --out ../out/ocbi-main ../out/ocbi-impl-symbol ../out/ocbi-search-kwcon
+      - name: Copy out/ into the log (base64 tar.gz between markers)
+        if: always()
+        run: |
+          echo "===OUT-BEGIN==="; tar czf - out | base64 -w 0; echo; echo "===OUT-END==="
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: open-codebase-index-${{ matrix.repo }}
+          path: out/

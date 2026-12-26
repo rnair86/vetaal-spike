@@ -1,0 +1,436 @@
+{
+ "version": 1,
+ "status": "approved",
+ "match": "any",
+ "repos": {
+  "hono": {
+   "url": "https://github.com/honojs/hono",
+   "commit": "e5918fd32b515eae9fdc6660b2213e301ff51aaf"
+  },
+  "pytest": {
+   "url": "https://github.com/pytest-dev/pytest",
+   "commit": "b252dc21da10c669486b2ace7b052a6b049b7e4b"
+  }
+ },
+ "questions": [
+  {
+   "id": "sym-11",
+   "type": "symbol",
+   "repo": "hono",
+   "question": "Where is `compose` defined?",
+   "expected": [
+    {
+     "path": "src/compose.ts",
+     "symbol": "compose",
+     "start_line": 18,
+     "end_line": 80
+    }
+   ]
+  },
+  {
+   "id": "sym-12",
+   "type": "symbol",
+   "repo": "hono",
+   "question": "Where is `Context.json` defined?",
+   "expected": [
+    {
+     "path": "src/context.ts",
+     "symbol": "Context.json",
+     "start_line": 797,
+     "end_line": 816
+    }
+   ]
+  },
+  {
+   "id": "sym-13",
+   "type": "symbol",
+   "repo": "hono",
+   "question": "Where is `getCookie` defined?",
+   "expected": [
+    {
+     "path": "src/helper/cookie/index.ts",
+     "symbol": "getCookie",
+     "start_line": 27,
+     "end_line": 48
+    }
+   ]
+  },
+  {
+   "id": "sym-14",
+   "type": "symbol",
+   "repo": "pytest",
+   "question": "Where is `approx` defined?",
+   "expected": [
+    {
+     "path": "src/_pytest/approx.py",
+     "symbol": "approx",
+     "start_line": 772,
+     "end_line": 1022
+    }
+   ]
+  },
+  {
+   "id": "sym-15",
+   "type": "symbol",
+   "repo": "pytest",
+   "question": "Where is `LineMatcher.fnmatch_lines` defined?",
+   "expected": [
+    {
+     "path": "src/_pytest/pytester.py",
+     "symbol": "LineMatcher.fnmatch_lines",
+     "start_line": 1687,
+     "end_line": 1700
+    }
+   ]
+  },
+  {
+   "id": "sym-16",
+   "type": "symbol",
+   "repo": "pytest",
+   "question": "Where is `Config.getini` defined?",
+   "expected": [
+    {
+     "path": "src/_pytest/config/__init__.py",
+     "symbol": "Config.getini",
+     "start_line": 1897,
+     "end_line": 1936
+    }
+   ]
+  },
+  {
+   "id": "kw-11",
+   "type": "keyword",
+   "repo": "hono",
+   "question": "Where is a cookie serialized into a `Set-Cookie` header value?",
+   "expected": [
+    {
+     "path": "src/utils/cookie.ts",
+     "symbol": "_serialize",
+     "start_line": 187,
+     "end_line": 273
+    },
+    {
+     "path": "src/utils/cookie.ts",
+     "symbol": "serialize",
+     "start_line": 275,
+     "end_line": 282
+    },
+    {
+     "path": "src/utils/cookie.ts",
+     "symbol": "serializeSigned",
+     "start_line": 284,
+     "end_line": 294
+    }
+   ]
+  },
+  {
+   "id": "kw-12",
+   "type": "keyword",
+   "repo": "hono",
+   "question": "Where are JWT signatures verified?",
+   "expected": [
+    {
+     "path": "src/utils/jwt/jwt.ts",
+     "symbol": "verify",
+     "start_line": 109,
+     "end_line": 207
+    },
+    {
+     "path": "src/utils/jwt/jws.ts",
+     "symbol": "verifying",
+     "start_line": 39,
+     "end_line": 48
+    }
+   ]
+  },
+  {
+   "id": "kw-13",
+   "type": "keyword",
+   "repo": "hono",
+   "question": "Where does the CORS middleware answer preflight `OPTIONS` requests?",
+   "expected": [
+    {
+     "path": "src/middleware/cors/index.ts",
+     "symbol": "cors",
+     "start_line": 63,
+     "end_line": 164
+    }
+   ]
+  },
+  {
+   "id": "kw-14",
+   "type": "keyword",
+   "repo": "hono",
+   "question": "Where is the MIME type for a file chosen from its extension?",
+   "expected": [
+    {
+     "path": "src/utils/mime.ts",
+     "symbol": "getMimeType",
+     "start_line": 6,
+     "end_line": 17
+    }
+   ]
+  },
+  {
+   "id": "kw-15",
+   "type": "keyword",
+   "repo": "pytest",
+   "question": "Where are `-k` keyword expressions parsed?",
+   "expected": [
+    {
+     "path": "src/_pytest/mark/expression.py",
+     "symbol": "Scanner.lex",
+     "start_line": 81,
+     "end_line": 131
+    },
+    {
+     "path": "src/_pytest/mark/expression.py",
+     "symbol": "expression",
+     "start_line": 182,
+     "end_line": 188
+    },
+    {
+     "path": "src/_pytest/mark/expression.py",
+     "symbol": "Expression.compile",
+     "start_line": 345,
+     "end_line": 359
+    },
+    {
+     "path": "src/_pytest/mark/expression.py",
+     "symbol": "expr",
+     "start_line": 191,
+     "end_line": 196
+    },
+    {
+     "path": "src/_pytest/mark/expression.py",
+     "symbol": "and_expr",
+     "start_line": 199,
+     "end_line": 204
+    },
+    {
+     "path": "src/_pytest/mark/expression.py",
+     "symbol": "not_expr",
+     "start_line": 207,
+     "end_line": 225
+    }
+   ]
+  },
+  {
+   "id": "kw-16",
+   "type": "keyword",
+   "repo": "pytest",
+   "question": "Where does pytest find and import `conftest.py` files?",
+   "expected": [
+    {
+     "path": "src/_pytest/config/__init__.py",
+     "symbol": "PytestPluginManager._set_initial_conftests",
+     "start_line": 653,
+     "end_line": 702
+    },
+    {
+     "path": "src/_pytest/config/__init__.py",
+     "symbol": "PytestPluginManager._loadconftestmodules",
+     "start_line": 719,
+     "end_line": 749
+    },
+    {
+     "path": "src/_pytest/config/__init__.py",
+     "symbol": "PytestPluginManager._importconftest",
+     "start_line": 768,
+     "end_line": 823
+    }
+   ]
+  },
+  {
+   "id": "kw-17",
+   "type": "keyword",
+   "repo": "pytest",
+   "question": "Where does the `--lf` option pick which tests to run again?",
+   "expected": [
+    {
+     "path": "src/_pytest/cacheprovider.py",
+     "symbol": "LFPlugin.pytest_collection_modifyitems",
+     "start_line": 401,
+     "end_line": 451
+    },
+    {
+     "path": "src/_pytest/cacheprovider.py",
+     "symbol": "LFPluginCollWrapper.pytest_make_collect_report",
+     "start_line": 284,
+     "end_line": 328
+    },
+    {
+     "path": "src/_pytest/cacheprovider.py",
+     "symbol": "LFPluginCollSkipfiles.pytest_make_collect_report",
+     "start_line": 335,
+     "end_line": 344
+    }
+   ]
+  },
+  {
+   "id": "con-11",
+   "type": "conceptual",
+   "repo": "hono",
+   "question": "When several lookup strategies are available, how does it pick one that copes with every path the app declared, and then stick with it?",
+   "expected": [
+    {
+     "path": "src/router/smart-router/router.ts",
+     "symbol": "SmartRouter.match",
+     "start_line": 21,
+     "end_line": 61
+    }
+   ]
+  },
+  {
+   "id": "con-12",
+   "type": "conceptual",
+   "repo": "hono",
+   "question": "How can a browser find out that its saved copy of a page is still current, so the server can skip sending the body again?",
+   "expected": [
+    {
+     "path": "src/middleware/etag/index.ts",
+     "symbol": "etag",
+     "start_line": 78,
+     "end_line": 135
+    },
+    {
+     "path": "src/middleware/etag/index.ts",
+     "symbol": "etagMatches",
+     "start_line": 32,
+     "end_line": 35
+    }
+   ]
+  },
+  {
+   "id": "con-13",
+   "type": "conceptual",
+   "repo": "hono",
+   "question": "How does it check an incoming path against all the declared paths in one go, rather than testing them one at a time?",
+   "expected": [
+    {
+     "path": "src/router/reg-exp-router/router.ts",
+     "symbol": "RegExpRouter.#buildMatcher",
+     "start_line": 107,
+     "end_line": 148
+    },
+    {
+     "path": "src/router/reg-exp-router/trie.ts",
+     "symbol": "Trie.buildRegExp",
+     "start_line": 61,
+     "end_line": 85
+    },
+    {
+     "path": "src/router/reg-exp-router/matcher.ts",
+     "symbol": "match",
+     "start_line": 10,
+     "end_line": 33
+    }
+   ]
+  },
+  {
+   "id": "con-14",
+   "type": "conceptual",
+   "repo": "pytest",
+   "question": "How does a failing check show the values on each side when the author wrote no message?",
+   "expected": [
+    {
+     "path": "src/_pytest/assertion/rewrite.py",
+     "symbol": "AssertionRewriter.visit_Assert",
+     "start_line": 908,
+     "end_line": 1019
+    },
+    {
+     "path": "src/_pytest/assertion/rewrite.py",
+     "symbol": "AssertionRewriter.visit_Compare",
+     "start_line": 1186,
+     "end_line": 1229
+    },
+    {
+     "path": "src/_pytest/assertion/util.py",
+     "symbol": "assertrepr_compare",
+     "start_line": 108,
+     "end_line": 191
+    },
+    {
+     "path": "src/_pytest/assertion/rewrite.py",
+     "symbol": "_call_reprcompare",
+     "start_line": 521,
+     "end_line": 557
+    }
+   ]
+  },
+  {
+   "id": "con-15",
+   "type": "conceptual",
+   "repo": "pytest",
+   "question": "How is a shared setup object built only once for many tests, and when is it thrown away?",
+   "expected": [
+    {
+     "path": "src/_pytest/fixtures.py",
+     "symbol": "FixtureDef.execute",
+     "start_line": 1298,
+     "end_line": 1378
+    },
+    {
+     "path": "src/_pytest/fixtures.py",
+     "symbol": "FixtureDef.finish",
+     "start_line": 1273,
+     "end_line": 1296
+    },
+    {
+     "path": "src/_pytest/fixtures.py",
+     "symbol": "pytest_fixture_setup",
+     "start_line": 1454,
+     "end_line": 1487
+    },
+    {
+     "path": "src/_pytest/runner.py",
+     "symbol": "SetupState.teardown_exact",
+     "start_line": 665,
+     "end_line": 697
+    }
+   ]
+  },
+  {
+   "id": "con-16",
+   "type": "conceptual",
+   "repo": "pytest",
+   "question": "How are temporary changes to environment variables and attributes put back after a test finishes?",
+   "expected": [
+    {
+     "path": "src/_pytest/monkeypatch.py",
+     "symbol": "MonkeyPatch.undo",
+     "start_line": 449,
+     "end_line": 490
+    },
+    {
+     "path": "src/_pytest/monkeypatch.py",
+     "symbol": "monkeypatch",
+     "start_line": 36,
+     "end_line": 63
+    }
+   ]
+  },
+  {
+   "id": "con-17",
+   "type": "conceptual",
+   "repo": "pytest",
+   "question": "How can the whole run be cut short once enough things have gone wrong?",
+   "expected": [
+    {
+     "path": "src/_pytest/main.py",
+     "symbol": "Session.pytest_runtest_logreport",
+     "start_line": 700,
+     "end_line": 706
+    },
+    {
+     "path": "src/_pytest/main.py",
+     "symbol": "pytest_runtestloop",
+     "start_line": 400,
+     "end_line": 416
+    }
+   ]
+  }
+ ],
+ "approved": "the owner, 2026-12-26 19:33 UTC, with 8 added answers; wording unchanged"
+}

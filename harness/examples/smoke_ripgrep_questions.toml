@@ -1,0 +1,72 @@
+# Made-up SMOKE-TEST questions over ripgrep 496a9db, written by Claude to check that the
+# harness runs end to end on a real repo. They are NOT the 30 evaluation questions (Job 1
+# drafts those, and nothing is scored on them until the owner approves them).
+# Expected answers were checked by reading the source at that commit.
+version = 1
+
+[repos.ripgrep]
+commit = "496a9db"
+url = "https://github.com/BurntSushi/ripgrep"
+
+[[questions]]
+id = "smoke-sym-1"
+type = "symbol"
+repo = "ripgrep"
+query = "Where is `Searcher::search_path` defined?"
+  [[questions.expected]]
+  path = "crates/searcher/src/searcher/mod.rs"
+  symbol = "Searcher::search_path"
+  lines = [658, 672]
+
+[[questions]]
+id = "smoke-sym-2"
+type = "symbol"
+repo = "ripgrep"
+query = "Where is `GitignoreBuilder` defined?"
+  [[questions.expected]]
+  path = "crates/ignore/src/gitignore.rs"
+  symbol = "GitignoreBuilder"
+  lines = [366, 372]
+
+[[questions]]
+id = "smoke-kw-1"
+type = "keyword"
+repo = "ripgrep"
+query = "Where are compressed files decompressed?"
+  [[questions.expected]]
+  path = "crates/cli/src/decompress.rs"
+  symbol = "DecompressionReader"
+  lines = [406, 408]
+
+[[questions]]
+id = "smoke-kw-2"
+type = "keyword"
+repo = "ripgrep"
+query = "Where is the parallel directory walker built?"
+  [[questions.expected]]
+  path = "crates/ignore/src/walk.rs"
+  symbol = "WalkBuilder::build_parallel"
+  lines = [723, 737]
+
+[[questions]]
+id = "smoke-con-1"
+type = "conceptual"
+repo = "ripgrep"
+query = "How does it decide a file holds raw bytes rather than text?"
+match = "any"
+  [[questions.expected]]
+  path = "crates/searcher/src/searcher/mod.rs"
+  symbol = "BinaryDetection"
+  lines = [55, 55]
+  [[questions.expected]]
+  path = "crates/searcher/src/line_buffer.rs"
+
+[[questions]]
+id = "smoke-con-2"
+type = "conceptual"
+repo = "ripgrep"
+query = "How are very large files read without copying them into memory?"
+  [[questions.expected]]
+  path = "crates/searcher/src/searcher/mmap.rs"
+  symbol = "MmapChoice::open"
+  lines = [65, 115]

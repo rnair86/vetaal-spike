@@ -1,0 +1,64 @@
+# Tool definitions for `python -m vetaal_eval run --tools examples/tools.example.toml --tool NAME`.
+# Templates: {query} {repo} {repo_path} {k} {id} {type}. A value that is exactly "{k}"
+# is sent as a number.
+
+# The built-in baseline (same as running without --tools).
+[tools.ripgrep]
+adapter = "ripgrep"
+max_files = 10            # files returned (0 = all)
+max_lines_per_file = 20   # matching lines shown per file (0 = all)
+
+# Vetaal, once it exists: FTS5 only, through its symbol_search tool.
+# Not run: Vetaal is not built yet.
+[tools.vetaal-fts5]
+adapter = "mcp_stdio"
+command = ["vetaal", "serve", "--project", "{repo_path}", "--no-watch"]
+tool = "symbol_search"
+arguments = { symbol = "{query}", projectPath = "{repo_path}" }
+startup_timeout_s = 30
+call_timeout_s = 60
+  [tools.vetaal-fts5.result]
+  format = "json"
+  items = "chunks"
+  path = "rel_path"
+  start_line = "start_line"
+  end_line = "end_line"
+  symbol = "symbol_name"
+  text = "raw_code"
+
+# Vetaal hybrid search (Section 4 of the design). Not run: Vetaal is not built yet.
+[tools.vetaal-hybrid]
+adapter = "mcp_stdio"
+command = ["vetaal", "serve", "--project", "{repo_path}", "--no-watch"]
+tool = "hybrid_search"
+arguments = { query = "{query}", projectPath = "{repo_path}", topK = "{k}", maxTokens = 4000 }
+  [tools.vetaal-hybrid.result]
+  format = "json"
+  items = "chunks"
+  path = "rel_path"
+  start_line = "start_line"
+  end_line = "end_line"
+  symbol = "symbol_name"
+  text = "raw_code"
+
+# Any command-line tool that prints grep-style "path:line:text" lines.
+[tools.grep-like-cli]
+adapter = "command"
+command = ["my-search", "--root", "{repo_path}", "{query}"]
+timeout_s = 60
+  [tools.grep-like-cli.result]
+  format = "regex"
+  pattern = '^(?P<path>[^:]+):(?P<line>\d+):'
+
+# Interoperability check only: the official MCP reference filesystem server
+# (@modelcontextprotocol/server-filesystem). Its search_files matches file names,
+# not contents, so its scores mean nothing; it proves the stdio client talks to a
+# real MCP SDK server.
+[tools.mcp-reference-filesystem]
+adapter = "mcp_stdio"
+command = ["node", "/tmp/mcpref/node_modules/@modelcontextprotocol/server-filesystem/dist/index.js", "{repo_path}"]
+tool = "search_files"
+arguments = { path = "{repo_path}", pattern = "**/*{query}*" }
+  [tools.mcp-reference-filesystem.result]
+  format = "regex"
+  pattern = '^(?P<path>/\S.*)$'

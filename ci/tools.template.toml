@@ -1,0 +1,30 @@
+# Job 5 tool definitions for vetaal-eval. @PY@ @LAB@ @IDX@ @OLLAMA@ are filled in by the workflow.
+# vetaal-fts / vetaal-hybrid: the lab index (prototype chunker for Rust, Job 4 rules for Python and
+# TypeScript). {type} picks the prototype's FTS5 query rule: symbol questions search the backticked
+# name as one phrase; other questions OR every term.
+[tools.vetaal-fts]
+adapter = "mcp_stdio"
+command = ["@PY@", "-m", "vetaal_lab.server", "--db", "@IDX@/{repo}.db", "--mode", "fts"]
+env = { PYTHONPATH = "@LAB@" }
+tool = "search"
+arguments = { query = "{query}", k = "{k}", type = "{type}" }
+startup_timeout_s = 120
+call_timeout_s = 120
+  [tools.vetaal-fts.result]
+  format = "regex"
+  merge = false
+  pattern = '^### \[\d+\] (?P<path>.+?):(?P<start_line>\d+)-(?P<end_line>\d+)(?: (?P<symbol>.*))?$'
+
+# FTS5 top 30 + cosine top 30 (nomic-embed-text through Ollama), RRF k = 60, top K.
+[tools.vetaal-hybrid]
+adapter = "mcp_stdio"
+command = ["@PY@", "-m", "vetaal_lab.server", "--db", "@IDX@/{repo}.db", "--mode", "hybrid", "--host", "@OLLAMA@"]
+env = { PYTHONPATH = "@LAB@" }
+tool = "search"
+arguments = { query = "{query}", k = "{k}", type = "{type}" }
+startup_timeout_s = 300
+call_timeout_s = 120
+  [tools.vetaal-hybrid.result]
+  format = "regex"
+  merge = false
+  pattern = '^### \[\d+\] (?P<path>.+?):(?P<start_line>\d+)-(?P<end_line>\d+)(?: (?P<symbol>.*))?$'
