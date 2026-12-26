@@ -1,0 +1,41 @@
+name: knn cross-platform
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  knn:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: |
+          rustup show active-toolchain
+          rustc -vV
+      - name: Runner hardware
+        shell: bash
+        run: |
+          echo "runner: $RUNNER_OS $RUNNER_ARCH"
+          case "$RUNNER_OS" in
+            Linux) nproc; grep -m1 'model name' /proc/cpuinfo; free -g | head -2 ;;
+            macOS) sysctl -n hw.ncpu machdep.cpu.brand_string hw.memsize ;;
+            Windows) powershell -NoProfile -Command "Get-CimInstance Win32_Processor | Select-Object Name,NumberOfLogicalProcessors | Format-List; (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory" ;;
+          esac
+      - name: Build (locked, sqlite-vec =0.1.9)
+        run: cargo build --release --locked --bin knn
+      - name: Confirm sqlite-vec version in lock
+        shell: bash
+        run: grep -A1 'name = "sqlite-vec"' Cargo.lock
+      - name: Run knn
+        shell: bash
+        run: |
+          set -o pipefail
+          ./target/release/knn 2>&1 | tee knn-${{ matrix.os }}.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: knn-${{ matrix.os }}
+          path: knn-${{ matrix.os }}.txt

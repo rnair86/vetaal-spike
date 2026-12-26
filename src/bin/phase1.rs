@@ -6,7 +6,7 @@ fn main(){let root=std::env::args().nth(1).unwrap();
  let t=Instant::now();for f in &files{std::hint::black_box(std::fs::metadata(f).unwrap());}let ts=t.elapsed();
  let mut p=tree_sitter::Parser::new();p.set_language(&tree_sitter_rust::LANGUAGE.into()).unwrap();
  let(mut tr,mut th,mut tp,mut tb,mut tf,mut th4)=(Duration::ZERO,Duration::ZERO,Duration::ZERO,Duration::ZERO,Duration::ZERO,Duration::ZERO);
- let _=std::fs::remove_file("/tmp/p.db");let mut c=Connection::open("/tmp/p.db").unwrap();c.execute_batch("pragma journal_mode=wal;pragma synchronous=normal;create table ch(id integer primary key,code text);create virtual table f using fts5(a,content='',contentless_delete=1)").unwrap();
+ let db=std::env::temp_dir().join("p.db");let _=std::fs::remove_file(&db);let mut c=Connection::open(&db).unwrap();c.execute_batch("pragma journal_mode=wal;pragma synchronous=normal;create table ch(id integer primary key,code text);create virtual table f using fts5(a,content='',contentless_delete=1)").unwrap();
  let tx=c.transaction().unwrap();let mut cnt=vec![];
  for f in &files{let t=Instant::now();let s=match std::fs::read_to_string(f){Ok(s)=>s,_=>continue};tr+=t.elapsed();
   let t=Instant::now();std::hint::black_box(Sha256::digest(s.as_bytes()));th+=t.elapsed();
