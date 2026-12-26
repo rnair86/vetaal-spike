@@ -1,0 +1,73 @@
+# Job 3 tool definitions for CI. Commands are found on PATH. K = 10 for every tool.
+
+[tools.ripgrep-windows]          # main baseline: match +/- 20 lines, overlaps merged
+adapter = "ripgrep"
+mode = "windows"
+context = 20
+max_results = 10
+
+[tools.ripgrep-lines]            # each matching line is a result
+adapter = "ripgrep"
+mode = "lines"
+max_results = 10
+
+[tools.ripgrep-grouped]          # diagnostic: the earlier file-grouped baseline
+adapter = "ripgrep"
+mode = "grouped"
+max_files = 10
+max_lines_per_file = 20
+
+# pleme-codesearch 0.1.142, defaults (minilm-l6-q, hybrid, compact results). limit = K.
+[tools.pleme-codesearch]
+adapter = "mcp_stdio"
+command = ["codesearch", "mcp"]
+cwd = "{repo_path}"
+tool = "semantic_search"
+arguments = { query = "{query}", limit = "{k}" }
+startup_timeout_s = 300
+call_timeout_s = 300
+  [tools.pleme-codesearch.result]
+  format = "json"
+  items = ""
+  path = "path"
+  start_line = "start_line"
+  end_line = "end_line"
+  text = "signature"
+  error_regex = "^\\s*Error"
+
+# semantic-search-mcp 0.3.0, defaults (jina-embeddings-v2-base-code INT8, max_results 10,
+# min_score 0.3). Index already built by ci/mcp_probe.py before scoring.
+[tools.semantic-search-mcp]
+adapter = "mcp_stdio"
+command = ["semantic-search-mcp"]
+cwd = "{repo_path}"
+env = { SEMANTIC_SEARCH_ROOT = "{repo_path}" }
+tool = "search_code"
+arguments = { query = "{query}", max_results = "{k}" }
+startup_timeout_s = 300
+call_timeout_s = 300
+  [tools.semantic-search-mcp.result]
+  format = "json"
+  items = "matches"
+  path = "file_path"
+  start_line = "start_line"
+  end_line = "end_line"
+  text = "content"
+  error_field = "status"
+  error_ok_values = ["ready"]
+
+# open-codebase-index 0.41.0 with Ollama nomic-embed-text (config file in each repo).
+# codebase_search defaults to limit 5; limit = K (10) is the one setting we pass.
+[tools.open-codebase-index]
+adapter = "mcp_stdio"
+command = ["open-codebase-index-mcp", "--project", "{repo_path}", "--host", "claude"]
+cwd = "{repo_path}"
+tool = "codebase_search"
+arguments = { query = "{query}", limit = "{k}" }
+startup_timeout_s = 300
+call_timeout_s = 300
+  [tools.open-codebase-index.result]
+  format = "regex"
+  merge = false
+  pattern = '^\[\d+\] \S+(?: "(?P<symbol>[^"]*)")? in (?P<path>.+?):(?P<start_line>\d+)-(?P<end_line>\d+) \((?:score|similarity):'
+  error_regex = '(?i)^\s*(error|failed)\b'

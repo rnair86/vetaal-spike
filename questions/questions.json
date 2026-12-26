@@ -1,0 +1,673 @@
+{
+  "version": 1,
+  "status": "approved",
+  "match": "any",
+  "repos": {
+    "ripgrep": {
+      "url": "https://github.com/BurntSushi/ripgrep",
+      "commit": "496a9db8afade4e21334133af92fabff15f7cf4e"
+    },
+    "tokio": {
+      "url": "https://github.com/tokio-rs/tokio",
+      "commit": "5b726c6fd0b058af3664fbbfd5fa20a75ebb73be"
+    },
+    "rust-analyzer": {
+      "url": "https://github.com/rust-lang/rust-analyzer",
+      "commit": "7a25ec2e3a7927483fe7a61937c6dbc4c47ed87c"
+    }
+  },
+  "questions": [
+    {
+      "id": "sym-01",
+      "type": "symbol",
+      "repo": "ripgrep",
+      "question": "Where is `GitignoreBuilder::add_line` defined?",
+      "expected": [
+        {
+          "path": "crates/ignore/src/gitignore.rs",
+          "symbol": "GitignoreBuilder::add_line",
+          "start_line": 513,
+          "end_line": 597
+        }
+      ]
+    },
+    {
+      "id": "sym-02",
+      "type": "symbol",
+      "repo": "ripgrep",
+      "question": "Where is `Searcher::search_path` defined?",
+      "expected": [
+        {
+          "path": "crates/searcher/src/searcher/mod.rs",
+          "symbol": "Searcher::search_path",
+          "start_line": 658,
+          "end_line": 672
+        }
+      ]
+    },
+    {
+      "id": "sym-03",
+      "type": "symbol",
+      "repo": "ripgrep",
+      "question": "Where is `parse_human_readable_size` defined?",
+      "expected": [
+        {
+          "path": "crates/cli/src/human.rs",
+          "symbol": "parse_human_readable_size",
+          "start_line": 79,
+          "end_line": 99
+        }
+      ]
+    },
+    {
+      "id": "sym-04",
+      "type": "symbol",
+      "repo": "tokio",
+      "question": "Where is `Semaphore::acquire_many` defined?",
+      "expected": [
+        {
+          "path": "tokio/src/sync/semaphore.rs",
+          "symbol": "Semaphore::acquire_many",
+          "start_line": 661,
+          "end_line": 679
+        }
+      ]
+    },
+    {
+      "id": "sym-05",
+      "type": "symbol",
+      "repo": "tokio",
+      "question": "Where is `JoinSet::spawn` defined?",
+      "expected": [
+        {
+          "path": "tokio/src/task/join_set.rs",
+          "symbol": "JoinSet::spawn",
+          "start_line": 142,
+          "end_line": 149
+        }
+      ]
+    },
+    {
+      "id": "sym-06",
+      "type": "symbol",
+      "repo": "tokio",
+      "question": "Where is `Builder::new_multi_thread` defined?",
+      "expected": [
+        {
+          "path": "tokio/src/runtime/builder.rs",
+          "symbol": "Builder::new_multi_thread",
+          "start_line": 297,
+          "end_line": 300
+        }
+      ]
+    },
+    {
+      "id": "sym-07",
+      "type": "symbol",
+      "repo": "tokio",
+      "question": "Where is `TcpListener::bind` defined?",
+      "expected": [
+        {
+          "path": "tokio/src/net/tcp/listener.rs",
+          "symbol": "TcpListener::bind",
+          "start_line": 102,
+          "end_line": 120
+        }
+      ],
+      "note": "Defined inside a cfg_net! { ... } macro block. Tree-sitter-rust parses macro bodies as token trees, so an AST chunker that only walks function_item nodes will not produce a chunk for it."
+    },
+    {
+      "id": "sym-08",
+      "type": "symbol",
+      "repo": "rust-analyzer",
+      "question": "Where is `goto_definition` defined?",
+      "expected": [
+        {
+          "path": "crates/ide/src/goto_definition.rs",
+          "symbol": "goto_definition",
+          "start_line": 58,
+          "end_line": 177
+        },
+        {
+          "path": "crates/ide/src/lib.rs",
+          "symbol": "Analysis::goto_definition",
+          "start_line": 559,
+          "end_line": 565
+        }
+      ]
+    },
+    {
+      "id": "sym-09",
+      "type": "symbol",
+      "repo": "rust-analyzer",
+      "question": "Where is `find_all_refs` defined?",
+      "expected": [
+        {
+          "path": "crates/ide/src/references.rs",
+          "symbol": "find_all_refs",
+          "start_line": 124,
+          "end_line": 224
+        },
+        {
+          "path": "crates/ide/src/lib.rs",
+          "symbol": "Analysis::find_all_refs",
+          "start_line": 593,
+          "end_line": 600
+        }
+      ]
+    },
+    {
+      "id": "sym-10",
+      "type": "symbol",
+      "repo": "rust-analyzer",
+      "question": "Where is `server_capabilities` defined?",
+      "expected": [
+        {
+          "path": "crates/rust-analyzer/src/lsp/capabilities.rs",
+          "symbol": "server_capabilities",
+          "start_line": 26,
+          "end_line": 195
+        }
+      ]
+    },
+    {
+      "id": "kw-01",
+      "type": "keyword",
+      "repo": "ripgrep",
+      "question": "Where are the built-in file types, such as `rust` and `py`, and their glob patterns defined?",
+      "expected": [
+        {
+          "path": "crates/ignore/src/default_types.rs",
+          "symbol": "DEFAULT_TYPES",
+          "start_line": 12,
+          "end_line": 361
+        }
+      ]
+    },
+    {
+      "id": "kw-02",
+      "type": "keyword",
+      "repo": "ripgrep",
+      "question": "Where is a glob pattern translated into a regular expression?",
+      "expected": [
+        {
+          "path": "crates/globset/src/glob.rs",
+          "symbol": "Tokens::to_regex_with",
+          "start_line": 694,
+          "end_line": 711
+        },
+        {
+          "path": "crates/globset/src/glob.rs",
+          "symbol": "Tokens::tokens_to_regex",
+          "start_line": 713,
+          "end_line": 814
+        }
+      ]
+    },
+    {
+      "id": "kw-03",
+      "type": "keyword",
+      "repo": "ripgrep",
+      "question": "Where does ripgrep pick the decompression command for compressed files such as .gz or .zst?",
+      "expected": [
+        {
+          "path": "crates/cli/src/decompress.rs",
+          "symbol": "default_decompression_commands",
+          "start_line": 596,
+          "end_line": 645
+        },
+        {
+          "path": "crates/cli/src/decompress.rs",
+          "symbol": "DecompressionMatcher::command",
+          "start_line": 186,
+          "end_line": 194
+        }
+      ]
+    },
+    {
+      "id": "kw-04",
+      "type": "keyword",
+      "repo": "ripgrep",
+      "question": "Where is a hyperlink format string such as `vscode://file{path}:{line}` parsed?",
+      "expected": [
+        {
+          "path": "crates/printer/src/hyperlink/mod.rs",
+          "symbol": "HyperlinkFormat::from_str",
+          "start_line": 102,
+          "end_line": 174
+        }
+      ]
+    },
+    {
+      "id": "kw-05",
+      "type": "keyword",
+      "repo": "tokio",
+      "question": "Where is the cooperative scheduling budget decremented?",
+      "expected": [
+        {
+          "path": "tokio/src/task/coop/mod.rs",
+          "symbol": "poll_proceed",
+          "start_line": 343,
+          "end_line": 364
+        },
+        {
+          "path": "tokio/src/task/coop/mod.rs",
+          "symbol": "Budget::decrement",
+          "start_line": 413,
+          "end_line": 427
+        }
+      ],
+      "note": "poll_proceed sits inside a cfg_coop! { ... } macro block; see the sym-07 note."
+    },
+    {
+      "id": "kw-06",
+      "type": "keyword",
+      "repo": "tokio",
+      "question": "Where is the timer wheel that finds expired timers implemented?",
+      "expected": [
+        {
+          "path": "tokio/src/runtime/time/wheel/mod.rs",
+          "symbol": "Wheel",
+          "start_line": 22,
+          "end_line": 40
+        },
+        {
+          "path": "tokio/src/runtime/time/wheel/mod.rs",
+          "symbol": "Wheel::poll",
+          "start_line": 140,
+          "end_line": 171
+        },
+        {
+          "path": "tokio/src/runtime/time_alt/wheel/mod.rs",
+          "symbol": "Wheel",
+          "start_line": 16,
+          "end_line": 31
+        },
+        {
+          "path": "tokio/src/runtime/time_alt/wheel/mod.rs",
+          "symbol": "Wheel::take_expired",
+          "start_line": 114,
+          "end_line": 129
+        },
+        {
+          "path": "tokio/src/runtime/time_alt/wheel/mod.rs",
+          "symbol": "Wheel::process_expiration",
+          "start_line": 165,
+          "end_line": 201
+        },
+        {
+          "path": "tokio-util/src/time/wheel/mod.rs",
+          "symbol": "Wheel",
+          "start_line": 25,
+          "end_line": 40
+        },
+        {
+          "path": "tokio-util/src/time/wheel/mod.rs",
+          "symbol": "Wheel::poll",
+          "start_line": 149,
+          "end_line": 169
+        }
+      ],
+      "note": "tokio has two timer implementations at this commit (runtime/time and runtime/time_alt); either counts."
+    },
+    {
+      "id": "kw-07",
+      "type": "keyword",
+      "repo": "tokio",
+      "question": "Where does a bounded mpsc sender wait for channel capacity?",
+      "expected": [
+        {
+          "path": "tokio/src/sync/mpsc/bounded.rs",
+          "symbol": "Sender::send",
+          "start_line": 816,
+          "end_line": 824
+        },
+        {
+          "path": "tokio/src/sync/mpsc/bounded.rs",
+          "symbol": "Sender::reserve",
+          "start_line": 1116,
+          "end_line": 1121
+        },
+        {
+          "path": "tokio/src/sync/mpsc/bounded.rs",
+          "symbol": "Sender::reserve_inner",
+          "start_line": 1287,
+          "end_line": 1322
+        }
+      ]
+    },
+    {
+      "id": "kw-08",
+      "type": "keyword",
+      "repo": "rust-analyzer",
+      "question": "Where are parameter name inlay hints computed?",
+      "expected": [
+        {
+          "path": "crates/ide/src/inlay_hints/param_name.rs",
+          "symbol": "hints",
+          "start_line": 19,
+          "end_line": 147
+        }
+      ]
+    },
+    {
+      "id": "kw-09",
+      "type": "keyword",
+      "repo": "rust-analyzer",
+      "question": "Where does rust-analyzer run `cargo metadata` to load a workspace?",
+      "expected": [
+        {
+          "path": "crates/project-model/src/cargo_workspace.rs",
+          "symbol": "FetchMetadata::new",
+          "start_line": 623,
+          "end_line": 733
+        },
+        {
+          "path": "crates/project-model/src/cargo_workspace.rs",
+          "symbol": "FetchMetadata::exec",
+          "start_line": 739,
+          "end_line": 828
+        }
+      ]
+    },
+    {
+      "id": "kw-10",
+      "type": "keyword",
+      "repo": "rust-analyzer",
+      "question": "Where is the relevance score that orders completion items computed?",
+      "expected": [
+        {
+          "path": "crates/ide-completion/src/item.rs",
+          "symbol": "CompletionRelevance::score",
+          "start_line": 287,
+          "end_line": 398
+        }
+      ]
+    },
+    {
+      "id": "con-01",
+      "type": "conceptual",
+      "repo": "ripgrep",
+      "question": "How does it decide whether someone is watching the results live, and what changes when nobody is?",
+      "expected": [
+        {
+          "path": "crates/core/flags/hiargs.rs",
+          "symbol": "State::new",
+          "start_line": 972,
+          "end_line": 982
+        },
+        {
+          "path": "crates/core/flags/hiargs.rs",
+          "symbol": "HiArgs::from_low_args",
+          "start_line": 117,
+          "end_line": 340
+        },
+        {
+          "path": "crates/core/flags/hiargs.rs",
+          "symbol": "HiArgs::stdout",
+          "start_line": 853,
+          "end_line": 866
+        },
+        {
+          "path": "crates/cli/src/wtr.rs",
+          "symbol": "stdout",
+          "start_line": 23,
+          "end_line": 29
+        }
+      ]
+    },
+    {
+      "id": "con-02",
+      "type": "conceptual",
+      "repo": "ripgrep",
+      "question": "When one thread runs out of folders to look through, how does it get more from the others, and how do they all know everything is finished?",
+      "expected": [
+        {
+          "path": "crates/ignore/src/walk.rs",
+          "symbol": "Stack::pop",
+          "start_line": 1741,
+          "end_line": 1743
+        },
+        {
+          "path": "crates/ignore/src/walk.rs",
+          "symbol": "Stack::steal",
+          "start_line": 1746,
+          "end_line": 1758
+        },
+        {
+          "path": "crates/ignore/src/walk.rs",
+          "symbol": "Worker::get_work",
+          "start_line": 1991,
+          "end_line": 2041
+        }
+      ]
+    },
+    {
+      "id": "con-03",
+      "type": "conceptual",
+      "repo": "ripgrep",
+      "question": "What happens when a file turns out to hold non-text content partway through?",
+      "expected": [
+        {
+          "path": "crates/searcher/src/line_buffer.rs",
+          "symbol": "LineBuffer::fill",
+          "start_line": 406,
+          "end_line": 472
+        },
+        {
+          "path": "crates/searcher/src/line_buffer.rs",
+          "symbol": "BinaryDetection",
+          "start_line": 51,
+          "end_line": 64
+        },
+        {
+          "path": "crates/searcher/src/searcher/core.rs",
+          "symbol": "Core::detect_binary",
+          "start_line": 201,
+          "end_line": 224
+        },
+        {
+          "path": "crates/printer/src/standard.rs",
+          "symbol": "StandardImpl::write_binary_message",
+          "start_line": 1397,
+          "end_line": 1428
+        }
+      ]
+    },
+    {
+      "id": "con-04",
+      "type": "conceptual",
+      "repo": "tokio",
+      "question": "How does a thread with nothing to do take jobs that another thread has lined up?",
+      "expected": [
+        {
+          "path": "tokio/src/runtime/scheduler/multi_thread/worker.rs",
+          "symbol": "Core::steal_work",
+          "start_line": 1155,
+          "end_line": 1183
+        },
+        {
+          "path": "tokio/src/runtime/scheduler/multi_thread/queue.rs",
+          "symbol": "Steal::steal_into",
+          "start_line": 417,
+          "end_line": 468
+        },
+        {
+          "path": "tokio/src/runtime/scheduler/multi_thread/queue.rs",
+          "symbol": "Steal::steal_into2",
+          "start_line": 472,
+          "end_line": 562
+        }
+      ]
+    },
+    {
+      "id": "con-05",
+      "type": "conceptual",
+      "repo": "tokio",
+      "question": "What rouses a sleeping thread when new jobs arrive?",
+      "expected": [
+        {
+          "path": "tokio/src/runtime/scheduler/multi_thread/idle.rs",
+          "symbol": "Idle::worker_to_notify",
+          "start_line": 51,
+          "end_line": 82
+        },
+        {
+          "path": "tokio/src/runtime/scheduler/multi_thread/worker.rs",
+          "symbol": "Handle::notify_parked_local",
+          "start_line": 1448,
+          "end_line": 1458
+        },
+        {
+          "path": "tokio/src/runtime/scheduler/multi_thread/park.rs",
+          "symbol": "Unparker::unpark",
+          "start_line": 125,
+          "end_line": 127
+        },
+        {
+          "path": "tokio/src/runtime/scheduler/multi_thread/worker.rs",
+          "symbol": "Handle::notify_parked_remote",
+          "start_line": 1460,
+          "end_line": 1464
+        }
+      ]
+    },
+    {
+      "id": "con-06",
+      "type": "conceptual",
+      "repo": "tokio",
+      "question": "How can heavy synchronous code run without freezing everything else that shares the same threads?",
+      "expected": [
+        {
+          "path": "tokio/src/task/blocking.rs",
+          "symbol": "spawn_blocking",
+          "start_line": 222,
+          "end_line": 228
+        },
+        {
+          "path": "tokio/src/task/blocking.rs",
+          "symbol": "block_in_place",
+          "start_line": 76,
+          "end_line": 81
+        },
+        {
+          "path": "tokio/src/runtime/blocking/pool.rs",
+          "symbol": "Spawner::spawn_blocking",
+          "start_line": 363,
+          "end_line": 393
+        },
+        {
+          "path": "tokio/src/runtime/scheduler/multi_thread/worker.rs",
+          "symbol": "block_in_place",
+          "start_line": 367,
+          "end_line": 421
+        }
+      ]
+    },
+    {
+      "id": "con-07",
+      "type": "conceptual",
+      "repo": "rust-analyzer",
+      "question": "How does the server notice that files changed on disk outside the editor?",
+      "expected": [
+        {
+          "path": "crates/vfs-notify/src/lib.rs",
+          "symbol": "NotifyActor",
+          "start_line": 62,
+          "end_line": 69
+        },
+        {
+          "path": "crates/vfs-notify/src/lib.rs",
+          "symbol": "NotifyActor::run",
+          "start_line": 99,
+          "end_line": 278
+        },
+        {
+          "path": "crates/rust-analyzer/src/handlers/notification.rs",
+          "symbol": "handle_did_change_watched_files",
+          "start_line": 304,
+          "end_line": 328
+        }
+      ]
+    },
+    {
+      "id": "con-08",
+      "type": "conceptual",
+      "repo": "rust-analyzer",
+      "question": "Why can user-written compile-time code crash without taking the whole server down with it?",
+      "expected": [
+        {
+          "path": "crates/proc-macro-api/src/process.rs",
+          "symbol": "ProcMacroServerProcess::spawn",
+          "start_line": 95,
+          "end_line": 123
+        },
+        {
+          "path": "crates/proc-macro-api/src/process.rs",
+          "symbol": "ProcMacroServerProcess::with_locked_io",
+          "start_line": 344,
+          "end_line": 362
+        },
+        {
+          "path": "crates/proc-macro-api/src/process.rs",
+          "symbol": "Process::exit_err",
+          "start_line": 64,
+          "end_line": 83
+        }
+      ]
+    },
+    {
+      "id": "con-09",
+      "type": "conceptual",
+      "repo": "rust-analyzer",
+      "question": "How does it keep going when the code being edited is half-typed and doesn't parse?",
+      "expected": [
+        {
+          "path": "crates/parser/src/parser.rs",
+          "symbol": "Parser::err_recover",
+          "start_line": 325,
+          "end_line": 341
+        },
+        {
+          "path": "crates/parser/src/parser.rs",
+          "symbol": "Parser::err_and_bump",
+          "start_line": 315,
+          "end_line": 320
+        }
+      ]
+    },
+    {
+      "id": "con-10",
+      "type": "conceptual",
+      "repo": "rust-analyzer",
+      "question": "When a user changes one name, how does every other place that refers to it get updated too?",
+      "expected": [
+        {
+          "path": "crates/ide/src/rename.rs",
+          "symbol": "rename",
+          "start_line": 135,
+          "end_line": 227
+        },
+        {
+          "path": "crates/ide-db/src/rename.rs",
+          "symbol": "Definition::rename",
+          "start_line": 86,
+          "end_line": 130
+        },
+        {
+          "path": "crates/ide-db/src/rename.rs",
+          "symbol": "rename_reference",
+          "start_line": 348,
+          "end_line": 423
+        },
+        {
+          "path": "crates/ide-db/src/rename.rs",
+          "symbol": "source_edit_from_references",
+          "start_line": 523,
+          "end_line": 555
+        }
+      ]
+    }
+  ],
+  "approved": "2026-12-26 by Rohit. Wording unchanged. Rohit added 13 accepted answers (sym-08, sym-09, kw-06, con-01, con-03, con-04, con-05, con-07, con-10); each checked against its commit in vetaal/job3/verify-answers-output.txt. Rohit accepted kw-06 tokio-util/src/time/wheel/mod.rs Wheel and Wheel::poll on 2026-12-26 16:27 UTC."
+}

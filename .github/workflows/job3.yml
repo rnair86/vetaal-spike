@@ -1,0 +1,274 @@
+name: job3-eval
+# Vetaal Job 3: compare code search tools. ci/STAGE is "test" (download models, index
+# ripgrep only, one sample call) or "full" (index and score all three repos).
+on:
+  push:
+    branches: [job3-eval]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: job3-eval
+  cancel-in-progress: false
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  PYTHONUNBUFFERED: "1"
+  SAMPLE_QUERY: "Where is `GitignoreBuilder::add_line` defined?"
+
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      stage: ${{ steps.s.outputs.stage }}
+      repos: ${{ steps.s.outputs.repos }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - id: s
+        run: |
+          stage=$(tr -d '[:space:]' < ci/STAGE)
+          if [ "$stage" = full ]; then repos="ripgrep tokio rust-analyzer"; else repos="ripgrep"; fi
+          echo "stage=$stage" >> "$GITHUB_OUTPUT"; echo "repos=$repos" >> "$GITHUB_OUTPUT"
+          echo "stage=$stage repos=$repos"
+
+  # Plain installs, recorded on the runner so the report can show what fails without workarounds.
+  plain-installs:
+    needs: stage
+    if: needs.stage.outputs.stage == 'test'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - name: semantic-search-mcp plain install
+        continue-on-error: true
+        run: |
+          mkdir -p out
+          python -m venv /tmp/ssm-plain
+          /tmp/ssm-plain/bin/pip install semantic-search-mcp==0.3.0 > out/ssm-plain-install.log 2>&1
+          /tmp/ssm-plain/bin/pip freeze > out/ssm-plain-freeze.txt
+          (cd /tmp && timeout 60 /tmp/ssm-plain/bin/semantic-search-mcp < /dev/null) > out/ssm-plain-start.log 2>&1; echo "exit $?" >> out/ssm-plain-start.log
+          tail -3 out/ssm-plain-start.log
+      - name: open-codebase-index on the runner's own Ubuntu
+        continue-on-error: true
+        run: |
+          mkdir -p out /tmp/ocbi-plain && cd /tmp/ocbi-plain
+          npm install open-codebase-index@0.41.0 > "$GITHUB_WORKSPACE/out/ocbi-plain-install.log" 2>&1
+          (ldd --version | head -1; cat /etc/os-release | grep PRETTY; npx ocbi status --project "$GITHUB_WORKSPACE" --json; echo "exit $?") > "$GITHUB_WORKSPACE/out/ocbi-plain-run.log" 2>&1
+          tail -5 "$GITHUB_WORKSPACE/out/ocbi-plain-run.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: plain-installs, path: out/ }
+
+  ripgrep:
+    needs: stage
+    if: needs.stage.outputs.stage == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Tools
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ripgrep
+          python -m venv /tmp/h && /tmp/h/bin/pip install -q tiktoken==0.14.0
+          rg --version | head -1
+      - name: Hardware
+        run: mkdir -p out && (nproc; grep -m1 'model name' /proc/cpuinfo; free -m | head -2; cat /etc/os-release | grep PRETTY) | tee out/hardware.txt
+      - name: Repos
+        run: bash ci/clone_repos.sh "$RUNNER_TEMP/repos" ${{ needs.stage.outputs.repos }}
+      - name: Score
+        run: |
+          R="$RUNNER_TEMP/repos"
+          for t in ripgrep-windows ripgrep-lines ripgrep-grouped; do
+            (cd harness && /tmp/h/bin/python -m vetaal_eval run --questions ../questions/questions.json \
+              --tools ../ci/tools.toml --tool $t --repo ripgrep=$R/ripgrep --repo tokio=$R/tokio \
+              --repo rust-analyzer=$R/rust-analyzer --repeat 5 --warmup 1 --quiet --out ../out/$t)
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ripgrep, path: out/ }
+
+  pleme-codesearch:
+    needs: stage
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Hardware
+        run: mkdir -p out && (nproc; grep -m1 'model name' /proc/cpuinfo; free -m | head -2; cat /etc/os-release | grep PRETTY; rustc -V) | tee out/hardware.txt
+      - name: Prerequisites from its README, and ONNX Runtime from PyPI (workaround)
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q protobuf-compiler libssl-dev pkg-config
+          python -m venv /tmp/h && /tmp/h/bin/pip install -q tiktoken==0.14.0 onnxruntime==1.32.0
+          mkdir -p /tmp/ortlib
+          cp /tmp/h/lib/python3.13/site-packages/onnxruntime/capi/libonnxruntime.so.1.32.0 /tmp/ortlib/
+          ln -sf libonnxruntime.so.1.32.0 /tmp/ortlib/libonnxruntime.so
+          ln -sf libonnxruntime.so.1.32.0 /tmp/ortlib/libonnxruntime.so.1
+          echo "LD_LIBRARY_PATH=/tmp/ortlib" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            /tmp/pleme-target
+          key: pleme-0.1.142-ort-1.32.0-${{ runner.os }}
+      - name: Install pleme-codesearch 0.1.142 (crates.io, --locked)
+        run: |
+          ORT_LIB_LOCATION=/tmp/ortlib ORT_PREFER_DYNAMIC_LINK=1 CARGO_TARGET_DIR=/tmp/pleme-target \
+            cargo install pleme-codesearch --version 0.1.142 --locked --root "$HOME/pleme" > out/install.log 2>&1 \
+            || { tail -40 out/install.log; exit 1; }
+          echo "$HOME/pleme/bin" >> "$GITHUB_PATH"
+          "$HOME/pleme/bin/codesearch" --version | tee out/version.txt
+      - name: Repos
+        run: bash ci/clone_repos.sh "$RUNNER_TEMP/repos" ${{ needs.stage.outputs.repos }}
+      - name: Index (default settings; first run downloads the model)
+        run: |
+          for r in ${{ needs.stage.outputs.repos }}; do
+            (cd "$RUNNER_TEMP/repos/$r" && python "$GITHUB_WORKSPACE/ci/timed.py" "$GITHUB_WORKSPACE/out/index-$r.json" \
+              "$GITHUB_WORKSPACE/out/index-$r.log" -- codesearch index) || { tail -30 out/index-$r.log; exit 1; }
+            db="$RUNNER_TEMP/repos/$r/.codesearch.db"
+            { echo "total_bytes $(du -sb "$db" | cut -f1)";
+              echo "model_cache_bytes $(du -sb "$db/fastembed_cache" 2>/dev/null | cut -f1)"; ls -la "$db"; } > out/index-size-$r.txt
+            cat out/index-$r.json out/index-size-$r.txt
+          done
+      - name: MCP tools and one sample call (ripgrep)
+        run: |
+          python ci/mcp_probe.py --out out/probe-ripgrep --cwd "$RUNNER_TEMP/repos/ripgrep" \
+            --call semantic_search --args "{\"query\": \"$SAMPLE_QUERY\", \"limit\": 10}" -- codesearch mcp
+          head -c 1500 out/probe-ripgrep/call.json
+      - name: Score
+        if: needs.stage.outputs.stage == 'full'
+        run: |
+          R="$RUNNER_TEMP/repos"
+          cd harness && /tmp/h/bin/python -m vetaal_eval run --questions ../questions/questions.json \
+            --tools ../ci/tools.toml --tool pleme-codesearch --repo ripgrep=$R/ripgrep --repo tokio=$R/tokio \
+            --repo rust-analyzer=$R/rust-analyzer --repeat 5 --warmup 1 --quiet --out ../out/scores
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pleme-codesearch, path: out/ }
+
+  semantic-search-mcp:
+    needs: stage
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Hardware
+        run: mkdir -p out && (nproc; grep -m1 'model name' /proc/cpuinfo; free -m | head -2; cat /etc/os-release | grep PRETTY) | tee out/hardware.txt
+      - name: Install with dependencies as of its release (workaround)
+        run: |
+          python -m venv /tmp/h && /tmp/h/bin/pip install -q tiktoken==0.14.0
+          python -m venv /tmp/ssm
+          /tmp/ssm/bin/pip install --uploaded-prior-to 2025-12-31T23:59:59Z semantic-search-mcp==0.3.0 > out/install.log 2>&1
+          /tmp/ssm/bin/pip freeze | tee out/freeze.txt | grep -iE '^(semantic|mcp|fastembed|onnxruntime|sqlite-vec|tree-sitter)'
+          echo "/tmp/ssm/bin" >> "$GITHUB_PATH"
+      - name: Repos
+        run: bash ci/clone_repos.sh "$RUNNER_TEMP/repos" ${{ needs.stage.outputs.repos }}
+      - name: Index (default settings; the server indexes at start-up and downloads the model)
+        run: |
+          for r in ${{ needs.stage.outputs.repos }}; do
+            R="$RUNNER_TEMP/repos/$r"
+            python ci/mcp_probe.py --out out/index-$r --cwd "$R" --env SEMANTIC_SEARCH_ROOT="$R" \
+              --wait get_status --wait-field server_status --ready ready --fail error --timeout 18000 --poll 15 \
+              -- semantic-search-mcp || { tail -30 out/index-$r/server.stderr.log; exit 1; }
+            { echo "total_bytes $(du -sb "$R/.semantic-search" | cut -f1)"; ls -la "$R/.semantic-search"; } > out/index-size-$r.txt
+            grep -E "Loading embedding model|Indexing codebase|Ready in" out/index-$r/server.stderr.log | tee out/index-times-$r.txt
+            cat out/index-size-$r.txt
+          done
+      - name: One sample call (ripgrep)
+        run: |
+          python ci/mcp_probe.py --out out/probe-ripgrep --cwd "$RUNNER_TEMP/repos/ripgrep" \
+            --env SEMANTIC_SEARCH_ROOT="$RUNNER_TEMP/repos/ripgrep" \
+            --call search_code --args "{\"query\": \"$SAMPLE_QUERY\", \"max_results\": 10}" -- semantic-search-mcp
+          head -c 1500 out/probe-ripgrep/call.json
+      - name: Score
+        if: needs.stage.outputs.stage == 'full'
+        run: |
+          R="$RUNNER_TEMP/repos"
+          cd harness && /tmp/h/bin/python -m vetaal_eval run --questions ../questions/questions.json \
+            --tools ../ci/tools.toml --tool semantic-search-mcp --repo ripgrep=$R/ripgrep --repo tokio=$R/tokio \
+            --repo rust-analyzer=$R/rust-analyzer --repeat 5 --warmup 1 --quiet --out ../out/scores
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: semantic-search-mcp, path: out/ }
+
+  open-codebase-index:
+    needs: stage
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    # Its prebuilt native module needs glibc 2.43; the runner's Ubuntu 24.04 has 2.39, so the
+    # job runs in an Ubuntu 26.04 container on the same runner type (workaround).
+    container: ubuntu:26.04
+    services:
+      ollama:
+        image: ollama/ollama:latest
+    env:
+      OLLAMA_HOST: http://ollama:11434
+    steps:
+      - name: Base packages
+        run: |
+          apt-get update -q && apt-get install -y -q git curl ca-certificates python3 python3-venv procps
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - name: Hardware
+        run: mkdir -p out && (nproc; grep -m1 'model name' /proc/cpuinfo; free -m | head -2; grep PRETTY /etc/os-release; ldd --version | head -1; node --version; python3 --version) | tee out/hardware.txt
+      - name: Install open-codebase-index 0.41.0 and the harness
+        run: |
+          npm install -g open-codebase-index@0.41.0 > out/install.log 2>&1 || { tail -30 out/install.log; exit 1; }
+          python3 -m venv /tmp/h && /tmp/h/bin/pip install -q tiktoken==0.14.0
+      - name: Ollama and nomic-embed-text
+        run: |
+          for i in $(seq 1 30); do curl -sf "$OLLAMA_HOST/api/version" && break; sleep 2; done
+          curl -sf "$OLLAMA_HOST/api/version" | tee out/ollama-version.json
+          curl -sf "$OLLAMA_HOST/api/pull" -d '{"model": "nomic-embed-text", "stream": false}' | tee out/ollama-pull.json
+          curl -sf "$OLLAMA_HOST/api/show" -d '{"model": "nomic-embed-text"}' | python3 -c "import json,sys;d=json.load(sys.stdin);print(json.dumps({k:d.get(k) for k in ['details','model_info','modified_at']},indent=1)[:3000])" | tee out/ollama-model.json
+      - name: Repos
+        run: bash ci/clone_repos.sh "$RUNNER_TEMP/repos" ${{ needs.stage.outputs.repos }}
+      - name: Index (Ollama nomic-embed-text, other settings default)
+        run: |
+          for r in ${{ needs.stage.outputs.repos }}; do
+            R="$RUNNER_TEMP/repos/$r"
+            mkdir -p "$R/.claude"
+            echo '{"embeddingProvider": "ollama", "embeddingModel": "nomic-embed-text"}' > "$R/.claude/codebase-index.json"
+            python3 ci/timed.py out/index-$r.json out/index-$r.log -- ocbi index --project "$R" --host claude --verbose \
+              || { tail -40 out/index-$r.log; exit 1; }
+            (ocbi status --project "$R" --host claude --json > out/status-$r.json 2>&1 || true)
+            { echo "total_bytes $(du -sb "$R/.claude/index" | cut -f1)"; ls -la "$R/.claude/index"; } > out/index-size-$r.txt
+            cat out/index-$r.json out/index-size-$r.txt; tail -5 out/index-$r.log
+          done
+      - name: MCP tools and one sample call (ripgrep)
+        run: |
+          R="$RUNNER_TEMP/repos/ripgrep"
+          python3 ci/mcp_probe.py --out out/probe-ripgrep --cwd "$R" \
+            --call codebase_search --args "{\"query\": \"$SAMPLE_QUERY\", \"limit\": 10}" \
+            -- open-codebase-index-mcp --project "$R" --host claude
+          head -c 2500 out/probe-ripgrep/call.json
+      - name: Score
+        if: needs.stage.outputs.stage == 'full'
+        run: |
+          R="$RUNNER_TEMP/repos"
+          cd harness && /tmp/h/bin/python -m vetaal_eval run --questions ../questions/questions.json \
+            --tools ../ci/tools.toml --tool open-codebase-index --repo ripgrep=$R/ripgrep --repo tokio=$R/tokio \
+            --repo rust-analyzer=$R/rust-analyzer --repeat 5 --warmup 1 --quiet --out ../out/scores
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: open-codebase-index, path: out/ }

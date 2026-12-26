@@ -1,0 +1,49 @@
+# Made-up sample questions over tests/fixtures/sample_repo. Not the evaluation set.
+version = 1
+
+[repos.sample]
+path = "sample_repo"   # relative to this file; not a git checkout, so there is no commit
+
+[[questions]]
+id = "sample-sym-1"
+type = "symbol"
+repo = "sample"
+query = "Where is `PolicyEngine::evaluate` defined?"
+  [[questions.expected]]
+  path = "src/policy.rs"
+  symbol = "PolicyEngine::evaluate"
+  lines = [6, 13]
+
+[[questions]]
+id = "sample-sym-2"
+type = "symbol"
+repo = "sample"
+query = "Where is `render_report` defined?"
+  [[questions.expected]]
+  path = "tools/report.py"
+  symbol = "render_report"
+
+[[questions]]
+id = "sample-kw-1"
+type = "keyword"
+repo = "sample"
+query = "Where are auth headers parsed?"
+match = "any"
+  [[questions.expected]]
+  path = "src/auth.rs"
+  symbol = "parse_auth_header"
+  lines = [2, 5]
+  [[questions.expected]]
+  path = "server/handler.go"
+  symbol = "ParseAuthHeader"
+  lines = [6, 8]
+
+[[questions]]
+id = "sample-con-1"
+type = "conceptual"
+repo = "sample"
+query = "What stops two sessions doing the same work?"
+  [[questions.expected]]
+  path = "src/lock.rs"
+  symbol = "IndexLock::acquire"
+  lines = [10, 14]
