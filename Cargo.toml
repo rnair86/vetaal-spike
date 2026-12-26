@@ -1,0 +1,14 @@
+[package]
+name="spike"
+version="0.1.0"
+edition="2021"
+[dependencies]
+rusqlite={version="*",features=["bundled"]}
+sqlite-vec="=0.1.9"
+tiktoken-rs="*"
+tree-sitter="*"
+tree-sitter-rust="*"
+sha2="0.10"
+ignore="*"
+[profile.release]
+strip=true
