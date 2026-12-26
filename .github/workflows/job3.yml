@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: job3-eval
+  group: job3-eval-${{ github.sha }}
   cancel-in-progress: false
 
 env:
@@ -26,6 +26,7 @@ jobs:
       stage: ${{ steps.s.outputs.stage }}
       repos: ${{ steps.s.outputs.repos }}
       repos_json: ${{ steps.s.outputs.repos_json }}
+      tools: ${{ steps.s.outputs.tools }}
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -34,6 +35,9 @@ jobs:
           stage=$(sed -n 1p ci/STAGE | tr -d '[:space:]')
           repos=$(sed -n 2p ci/STAGE)
           [ -n "$repos" ] || repos="ripgrep"
+          tools=$(sed -n 3p ci/STAGE)
+          [ -n "$tools" ] || tools="plain baseline pleme ssm ocbi"
+          echo "tools=$tools" >> "$GITHUB_OUTPUT"
           json=$(python3 -c 'import json,sys;print(json.dumps(sys.argv[1].split()))' "$repos")
           echo "stage=$stage" >> "$GITHUB_OUTPUT"; echo "repos=$repos" >> "$GITHUB_OUTPUT"; echo "repos_json=$json" >> "$GITHUB_OUTPUT"
           echo "stage=$stage repos=$repos"
@@ -41,6 +45,7 @@ jobs:
   # Plain installs, recorded on the runner so the report can show what fails without workarounds.
   plain-installs:
     needs: stage
+    if: contains(needs.stage.outputs.tools, 'plain')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -79,7 +84,7 @@ jobs:
 
   ripgrep:
     needs: stage
-    if: needs.stage.outputs.stage == 'full'
+    if: needs.stage.outputs.stage == 'full' && contains(needs.stage.outputs.tools, 'baseline')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -114,6 +119,7 @@ jobs:
 
   pleme-codesearch:
     needs: stage
+    if: contains(needs.stage.outputs.tools, 'pleme')
     strategy:
       fail-fast: false
       matrix:
@@ -165,9 +171,10 @@ jobs:
           done
       - name: MCP tools and one sample call (ripgrep)
         if: matrix.repo == 'ripgrep'
+        continue-on-error: true
         run: |
           python ci/mcp_probe.py --out out/probe-ripgrep --cwd "$RUNNER_TEMP/repos/ripgrep" \
-            --call semantic_search --args "{\"query\": \"$SAMPLE_QUERY\", \"limit\": 10}" -- codesearch --verbose mcp
+            --call semantic_search --args "{\"query\": \"$SAMPLE_QUERY\", \"limit\": 10}" -- codesearch mcp --loglevel debug
           head -c 1500 out/probe-ripgrep/call.json; echo; tail -40 out/probe-ripgrep/server.stderr.log
       - name: CLI search on ripgrep (diagnostic)
         if: matrix.repo == 'ripgrep'
@@ -195,6 +202,7 @@ jobs:
 
   semantic-search-mcp:
     needs: stage
+    if: contains(needs.stage.outputs.tools, 'ssm')
     strategy:
       fail-fast: false
       matrix:
@@ -231,6 +239,7 @@ jobs:
           done
       - name: One sample call (ripgrep)
         if: matrix.repo == 'ripgrep'
+        continue-on-error: true
         run: |
           python ci/mcp_probe.py --out out/probe-ripgrep --cwd "$RUNNER_TEMP/repos/ripgrep" \
             --env SEMANTIC_SEARCH_ROOT="$RUNNER_TEMP/repos/ripgrep" \
@@ -255,6 +264,7 @@ jobs:
 
   open-codebase-index:
     needs: stage
+    if: contains(needs.stage.outputs.tools, 'ocbi')
     strategy:
       fail-fast: false
       matrix:
@@ -306,6 +316,7 @@ jobs:
           done
       - name: MCP tools and one sample call (ripgrep)
         if: matrix.repo == 'ripgrep'
+        continue-on-error: true
         run: |
           R="$RUNNER_TEMP/repos/ripgrep"
           python3 ci/mcp_probe.py --out out/probe-ripgrep --cwd "$R" \
