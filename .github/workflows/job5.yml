@@ -68,8 +68,8 @@ jobs:
           /tmp/h/bin/pip install -q tiktoken==0.14.0 numpy==2.5.5 tree-sitter==0.27.0 tree-sitter-rust==0.24.2 tree-sitter-python==0.25.0 tree-sitter-typescript==0.23.2
           /tmp/h/bin/pip freeze > out/pip-freeze.txt
           /tmp/h/bin/python -c "import sqlite3;print('sqlite', sqlite3.sqlite_version)" | tee -a out/hardware.txt
-      - name: Chunker fixtures check is local-only; run the harness tests
-        run: cd harness && /tmp/h/bin/python -m unittest discover -s tests -t . > ../out/harness-tests.txt 2>&1; tail -3 ../out/harness-tests.txt
+      - name: Harness tests
+        run: sudo apt-get install -y -q ripgrep > /dev/null && cd harness && /tmp/h/bin/python -m unittest discover -s tests -t . > ../out/harness-tests.txt 2>&1; tail -3 ../out/harness-tests.txt
       - name: Repo
         run: bash ci/clone_repos.sh "$RUNNER_TEMP/repos" ${{ matrix.repo }}
       - name: Lexical index (chunk + FTS5)

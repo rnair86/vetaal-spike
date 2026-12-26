@@ -1,0 +1,31 @@
+# open-codebase-index 0.41.0 with Ollama nomic-embed-text (config file in each repo), as in Job 3.
+# limit = K (10) is the one setting passed; everything else is default (implementation_lookup keeps
+# its default tokenBudget of 1200). Both tools print "[n] kind "name" in path:start-end (score: x)".
+[tools.ocbi-codebase-search]
+adapter = "mcp_stdio"
+command = ["open-codebase-index-mcp", "--project", "{repo_path}", "--host", "claude"]
+cwd = "{repo_path}"
+tool = "codebase_search"
+arguments = { query = "{query}", limit = "{k}" }
+startup_timeout_s = 300
+call_timeout_s = 300
+  [tools.ocbi-codebase-search.result]
+  format = "regex"
+  merge = false
+  pattern = '^\[\d+\] \S+(?: "(?P<symbol>[^"]*)")? in (?P<path>.+?):(?P<start_line>\d+)-(?P<end_line>\d+) \((?:score|similarity):'
+  error_regex = '(?i)^\s*(error|failed)\b'
+
+# Its own symbol tool, for symbol questions: "Use directly for known-symbol definition questions".
+[tools.ocbi-implementation-lookup]
+adapter = "mcp_stdio"
+command = ["open-codebase-index-mcp", "--project", "{repo_path}", "--host", "claude"]
+cwd = "{repo_path}"
+tool = "implementation_lookup"
+arguments = { query = "{query}", limit = "{k}" }
+startup_timeout_s = 300
+call_timeout_s = 300
+  [tools.ocbi-implementation-lookup.result]
+  format = "regex"
+  merge = false
+  pattern = '^\[\d+\] \S+(?: "(?P<symbol>[^"]*)")? in (?P<path>.+?):(?P<start_line>\d+)-(?P<end_line>\d+) \((?:score|similarity):'
+  error_regex = '(?i)^\s*(error|failed)\b'
